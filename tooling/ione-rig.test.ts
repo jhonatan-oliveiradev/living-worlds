@@ -51,3 +51,27 @@ test('living observatory registers independent radiance and companion settings',
   const asset=readFileSync(new URL('../apps/ione/public/art/companion.webp',import.meta.url));
   assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
 });
+
+import {attentionAt} from '../apps/ione/src/behavior.ts';
+test('attention cycles from observing to reading and smoothly returns',()=>{
+  assert.equal(attentionAt(0).mode,'observing');
+  assert.equal(attentionAt(5).reading,0);
+  assert.ok(attentionAt(5.6).reading>.4&&attentionAt(5.6).reading<.6);
+  assert.equal(attentionAt(8).reading,1);
+  assert.ok(attentionAt(16.4).reading<1e-9);
+  assert.equal(attentionAt(20).mode,'observing');
+  assert.equal(attentionAt(45).reading,1);
+  assert.equal(attentionAt(8,false).reading,0);
+  assert.equal(attentionAt(NaN).reading,0);
+});
+test('manual reading and celestial interruption respect smooth bounded priority',()=>{
+  assert.equal(attentionAt(26,true,24).reading,1);
+  const look=attentionAt(26,true,24,25);
+  assert.equal(look.mode,'celestial');assert.equal(look.celestial,1);assert.equal(look.reading,0);
+  assert.equal(attentionAt(29.6,true,24,25).celestial,0);
+  for(let i=0;i<2500;i++){
+    const t=i*.021,a=attentionAt(t,true,20,25),b=attentionAt(t+.001,true,20,25);
+    assert.ok(a.reading>=0&&a.reading<=1&&a.celestial>=0&&a.celestial<=1);
+    assert.ok(Math.abs(a.reading-b.reading)<.01);
+  }
+});

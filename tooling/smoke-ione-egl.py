@@ -37,7 +37,7 @@ gl('glUseProgram',None,[U])(prog)
 loc=lambda n:gl('glGetUniformLocation',I,[U,S])(prog,n.encode())
 def u1(n,v):gl('glUniform1f',None,[I,F])(loc(n),v)
 def u2(n,a,b):gl('glUniform2f',None,[I,F,F])(loc(n),a,b)
-for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone','ione-seated.webp'),('uBlinkTexture','ione-blink.webp'),('uCat','companion.webp')]):
+for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone','ione-seated.webp'),('uBlinkTexture','ione-blink.webp'),('uCat','companion.webp'),('uReadTexture','ione-reading.webp')]):
  img=Image.open(root/'public/art'/path).convert('RGBA');data=img.tobytes();tex=U()
  gl('glGenTextures',None,[I,C.POINTER(U)])(1,C.byref(tex));gl('glActiveTexture',None,[U])(0x84C0+unit);gl('glBindTexture',None,[U,U])(0x0DE1,tex)
  for k,v in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:gl('glTexParameteri',None,[U,U,I])(0x0DE1,k,v)
@@ -74,9 +74,9 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
 # Render matched baseline and independently disabled controls at the exact same clocks.
-def render_controls(nebula,sky,cat):
+def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.):
  u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
- u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink)
  gl('glDrawArrays',None,[U,I,I])(4,0,3)
  data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
  assert gl('glGetError',U,[])()==0
@@ -84,6 +84,12 @@ def render_controls(nebula,sky,cat):
 no_nebula=render_controls(0.,.85,1.)
 no_sky=render_controls(.85,0.,1.)
 no_cat=render_controls(.85,.85,0.)
+reading=render_controls(.85,.85,1.,1.)
+transition=render_controls(.85,.85,1.,.5,0.,1.)
+celestial=render_controls(.85,.85,1.,0.,1.)
+if len(sys.argv)>1:
+ for name,data in [('reading',reading),('transition',transition),('celestial',celestial)]:
+  Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
 def changed(a,b,rect):
@@ -101,5 +107,9 @@ assert changed(frames[2],no_sky,(288,50,590,155))>1000
 assert changed(frames[2],no_sky,(1210,570,1480,800))==0
 assert changed(frames[2],no_cat,(830,750,990,850))>2000
 assert changed(frames[2],no_cat,(1210,570,1480,800))==0
+for name,data in [('reading',reading),('transition',transition),('celestial',celestial)]:
+ assert changed(frames[2],data,(1285,115,1535,305))>100,(name,'head')
+ assert changed(frames[2],data,(1050,350,1290,463))==0,(name,'book')
+ assert changed(frames[2],data,(1210,570,1480,800))==0,(name,'skirt')
 # Keep stable architectural and character regions away from the newly animated material.
-print('GLES3: ten frames rendered; localized animation, radiance/companion toggles and off-state invariance verified; no GL errors.')
+print('GLES3: thirteen frames rendered; localized animation, radiance/companion toggles and off-state invariance verified; no GL errors.')

@@ -20,6 +20,9 @@ uniform float uNebulaRadiance;
 uniform float uSkyRadiance;
 uniform float uCompanion;
 uniform sampler2D uCat;
+uniform sampler2D uReadTexture;
+uniform float uReading;
+uniform float uCelestial;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -142,6 +145,32 @@ vec3 environment(vec2 p,vec3 bg){
   bg+=vec3(.065,.028,.008)*reflection*flicker*strength*uStarlight;
   return bg;
 }
+// Sparse corresponding landmarks in the head reference crop. Interpolate the
+// local displacement for both keyframes rather than double-exposing their outlines.
+vec3 posePoint(vec2 p,vec2 from,vec2 to,float r){
+  vec2 at=mix(from,to,r);
+  float w=1./pow(dot(p-at,p-at)+65.,2.);
+  return vec3((to-from)*w,w);
+}
+vec2 readingFlow(vec2 p,float r){
+  vec3 f=vec3(0.);
+  f+=posePoint(p,vec2(160,64),vec2(144,64),r);
+  f+=posePoint(p,vec2(130,92),vec2(107,101),r);
+  f+=posePoint(p,vec2(78,124),vec2(50,132),r);
+  f+=posePoint(p,vec2(125,131),vec2(102,169),r);
+  f+=posePoint(p,vec2(164,128),vec2(151,162),r);
+  f+=posePoint(p,vec2(116,146),vec2(101,184),r);
+  f+=posePoint(p,vec2(130,155),vec2(117,201),r);
+  f+=posePoint(p,vec2(145,185),vec2(133,216),r);
+  f+=posePoint(p,vec2(211,163),vec2(190,176),r);
+  f+=posePoint(p,vec2(269,152),vec2(222,103),r);
+  f+=posePoint(p,vec2(237,109),vec2(202,87),r);
+  f+=posePoint(p,vec2(249,191),vec2(223,185),r);
+  f+=posePoint(p,vec2(93,204),vec2(85,228),r);
+  f+=posePoint(p,vec2(151,237),vec2(151,237),r);
+  f+=posePoint(p,vec2(215,238),vec2(215,238),r);
+  return f.xy/max(f.z,1e-10);
+}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
   vec2 sceneUv=p/uSize;
@@ -167,9 +196,37 @@ void main(){
   q.x-=uMotion*uWind*cloth*.004;
   bool inside=all(greaterThanEqual(q,vec2(0)))&&all(lessThanEqual(q,vec2(1)));
   vec4 ink=inside?texture(uIone,q):vec4(0);
-  // Blink samples only registered eye area; the rest remains the approved base sprite.
-  float eyes=region(q,vec2(.675,.112),vec2(.061,.027));
-  if(inside)ink=mix(ink,texture(uBlinkTexture,q),smoothstep(.28,.82,uBlink)*eyes);
+  // Perform the head pose transition within a registered head/neck patch only.
+  // The approved body, book, shoulder clasp and nebula skirt remain unchanged.
+  vec2 spritePx=q*vec2(1208.,1302.);
+  float headMask=(1.-smoothstep(302.,350.,spritePx.y))*smoothstep(550.,605.,spritePx.x);
+  if(inside&&headMask>0.){
+    float r=clamp(uReading,0.,1.);
+    float c=clamp(uCelestial,0.,1.);
+    vec2 pivot=vec2(825.,325.);
+    float anchor=1.-smoothstep(285.,350.,spritePx.y);
+    // Align corresponding facial and ornament features, keeping the neck anchored.
+    vec2 cropScale=vec2(704./1208.,759./1302.);
+    vec2 crop=spritePx*cropScale-vec2(330.,-45.);
+    vec2 flow=vec2(0.);
+    if(r>0.&&r<1.)flow=readingFlow(crop,r)/cropScale*anchor;
+    vec2 basePx=spritePx-flow*r;
+    // A brief celestial lift is deliberately small, not a facial redesign.
+    basePx=pivot+rotate2(basePx-pivot,.045*c*anchor);
+    vec2 baseUV=basePx/vec2(1208.,1302.);
+    vec4 baseInk=texture(uIone,baseUV);
+    float eyes=region(baseUV,vec2(.675,.112),vec2(.061,.027));
+    baseInk=mix(baseInk,texture(uBlinkTexture,baseUV),smoothstep(.28,.82,uBlink)*eyes);
+    vec2 readPx=spritePx+flow*(1.-r);
+    // Registered neck/collar alignment between the 1208x1302 base and 1112x1414 pose.
+    vec2 readUV=(readPx+vec2(-65.,32.))/vec2(1112.,1414.);
+    vec4 readInk=vec4(0.);
+    if(all(greaterThanEqual(readUV,vec2(0)))&&all(lessThanEqual(readUV,vec2(1.))))readInk=texture(uReadTexture,readUV);
+    // A blink-timed cel swap avoids transparent doubled facial outlines.
+    // Each cel is warped toward corresponding midpoint landmarks before switching.
+    vec4 blend=r<.5?baseInk:readInk;
+    ink=mix(ink,blend,headMask);
+  }
   // Two moving fields, restricted to violet cloth below the waist and away from skin.
   // Preserve painted folds while bringing out the gold-white star filaments.
   float violet=smoothstep(.02,.15,ink.b-ink.g)*smoothstep(.035,.16,ink.b-ink.r)*smoothstep(.2,.48,ink.b);

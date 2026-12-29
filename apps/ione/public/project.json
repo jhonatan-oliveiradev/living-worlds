@@ -66,6 +66,11 @@
         "text": "Sleeping companion",
         "type": "bool",
         "value": true
+      },
+      "attention": {
+        "text": "Character attention",
+        "type": "bool",
+        "value": true
       }
     }
   },

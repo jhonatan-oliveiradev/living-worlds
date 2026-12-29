@@ -47,3 +47,12 @@ Creator feedback: the room needs more visible motion, the galactic belt and dres
 - Preview thumbnail is now rendered from the current shader rather than the original composition.
 
 Verification: 35 Node tests, typecheck, production build, and native software GLES3 ten-frame draw. Verified independent pixel changes for both plant areas, armillary, planet, cat breathing, sky, orb, lantern; verified radiance/companion toggles against the same clock values and unchanged regions, plus off-state invariance. Visual inspection of native GLES3 stills confirmed the cat and continuous skirt edge. Target Windows host and real GPU cost still require creator validation.
+
+## Slice 06 — Ione's attention and reading
+- Added an original reading-pose texture, registered only to the head/neck area. The approved book, hands, body, skirt radiance, foreground layering, companion, and environment stay intact.
+- Local landmark interpolation brings the head cels toward a shared midpoint. A blink-timed cel change avoids a long crossfade of double facial outlines; the neck is anchored at the collar. This is a 2D keyframe approximation, not a skeletal or per-eye gaze rig.
+- The deterministic character clock alternates sky observation and reading (37-second cycle with a nine-second reading hold). A shooting star temporarily interrupts reading and lifts her head, with smooth timing envelopes. Host pause freezes the shared simulation clock.
+- Optional **Character attention** property and preview **Test reading pose** button. A shooting star can be triggered with the existing preview button; use it during a reading hold to check the interruption. Zero character movement disables attention. The existing nebula, galactic belt, and companion controls are unchanged.
+- An independent fully closed reading eyelid cel, individually animated hands/page turning, and fully separated layers remain later work. The keyframe swap can still show a small contour change; actual desktop motion and GPU cost require acceptance on Windows.
+
+Verification: 37 Node tests, TypeScript and Vite production build; native software GLES3 13-frame smoke test (including reading, transition, celestial states), with unchanged book and skirt regions and the previous environment/radiance/companion regression checks. Not a native Wallpaper Engine or hardware performance validation.
