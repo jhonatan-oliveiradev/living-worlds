@@ -1,8 +1,8 @@
 <div align="center">
 
-# LIVING WORLDS
+<img src="assets/brand/living-worlds-cover.webp" alt="Living Worlds — Beyond the static. Five worlds: AION, The Last Observer, Midnight Protocol, Elysia and Project ZERO." width="100%">
 
-### Beyond the static.
+<sub>Original collection concept artwork · visual development, not final wallpaper renders.</sub>
 
 **A collection of immersive, cinematic, and interactive desktop worlds.**
 
