@@ -220,31 +220,170 @@ vec3 environment(vec2 p,vec3 bg){
   bg+=vec3(.065,.028,.008)*reflection*flicker*strength*uStarlight;
   return bg;
 }
-// Sparse corresponding landmarks in the head reference crop. Interpolate the
-// local displacement for both keyframes rather than double-exposing their outlines.
-vec3 posePoint(vec2 p,vec2 from,vec2 to,float r){
-  vec2 at=mix(from,to,r);
-  float w=1./pow(dot(p-at,p-at)+65.,2.);
-  return vec3((to-from)*w,w);
-}
+// Landmark mesh authored on the two approved head cels (art-space crop
+// origin 1230,60). XY is observation, ZW is reading. Triangulate the
+// interpolated pose and map each fragment back into both source cels.
+// All triangles retain winding across the transition.
+const vec4 headLandmarks[49]=vec4[49](
+  vec4(169.,64.,135.,64.), // top
+  vec4(120.,75.,88.,79.), // crown-left
+  vec4(220.,90.,175.,80.), // crown-right
+  vec4(160.,91.,104.,124.), // forehead
+  vec4(94.,111.,50.,146.), // left-hair-outer
+  vec4(79.,123.,40.,170.), // fringe-tip
+  vec4(82.,162.,57.,196.), // left-hair-bend
+  vec4(81.,202.,60.,214.), // left-lock-tip
+  vec4(103.,235.,103.,235.), // left-lock-bottom
+  vec4(117.,130.,85.,171.), // left-eye-outer
+  vec4(130.,129.,99.,176.), // left-eye-inner
+  vec4(162.,111.,120.,149.), // right-brow
+  vec4(149.,130.,116.,168.), // right-eye-inner
+  vec4(162.,127.,127.,164.), // right-eye-mid
+  vec4(181.,127.,145.,159.), // right-eye-outer
+  vec4(115.,145.,96.,186.), // nose
+  vec4(130.,157.,119.,200.), // mouth
+  vec4(114.,166.,106.,200.), // cheek
+  vec4(145.,183.,127.,217.), // chin
+  vec4(167.,181.,151.,205.), // jaw
+  vec4(186.,146.,155.,179.), // temple
+  vec4(211.,149.,180.,141.), // ear-top
+  vec4(204.,162.,175.,154.), // ear-center
+  vec4(194.,174.,170.,168.), // ear-bottom
+  vec4(174.,196.,166.,208.), // front-lock
+  vec4(194.,228.,190.,230.), // front-lock-tip
+  vec4(229.,111.,187.,101.), // braid-top
+  vec4(247.,151.,209.,125.), // braid-end
+  vec4(246.,182.,230.,159.), // back-hair
+  vec4(219.,212.,233.,190.), // back-hair-tip
+  vec4(269.,132.,222.,80.), // ornament-top
+  vec4(261.,156.,217.,112.), // ornament-center
+  vec4(289.,145.,244.,107.), // ornament-right
+  vec4(265.,176.,230.,133.), // ornament-base
+  vec4(271.,207.,235.,165.), // pendant
+  vec4(153.,211.,148.,225.), // neck-center
+  vec4(151.,240.,151.,240.), // neck-bottom
+  vec4(213.,242.,213.,242.), // collar-right
+  vec4(280.,238.,280.,238.), // hair-bottom-right
+  vec4(0.,10.,0.,10.), // boundary-nw
+  vec4(180.,10.,180.,10.), // boundary-n
+  vec4(350.,10.,350.,10.), // boundary-ne
+  vec4(0.,135.,0.,135.), // boundary-w
+  vec4(350.,135.,350.,135.), // boundary-e
+  vec4(0.,260.,0.,260.), // boundary-sw
+  vec4(175.,260.,175.,260.), // boundary-s
+  vec4(350.,260.,350.,260.), // boundary-se
+  vec4(60.,245.,60.,245.), // boundary-lower-left
+  vec4(310.,220.,310.,220.) // boundary-lower-right
+);
+const ivec3 headTriangles[88]=ivec3[88](
+  ivec3(40,1,39),
+  ivec3(43,32,41),
+  ivec3(30,40,41),
+  ivec3(32,30,41),
+  ivec3(45,38,46),
+  ivec3(42,4,5),
+  ivec3(4,42,39),
+  ivec3(1,4,39),
+  ivec3(3,4,1),
+  ivec3(42,7,44),
+  ivec3(43,48,32),
+  ivec3(48,43,46),
+  ivec3(38,48,46),
+  ivec3(30,2,40),
+  ivec3(35,8,18),
+  ivec3(31,30,32),
+  ivec3(4,9,5),
+  ivec3(3,9,4),
+  ivec3(6,42,5),
+  ivec3(6,7,42),
+  ivec3(9,6,5),
+  ivec3(6,9,15),
+  ivec3(8,17,18),
+  ivec3(17,8,7),
+  ivec3(6,17,7),
+  ivec3(17,6,15),
+  ivec3(0,1,40),
+  ivec3(2,0,40),
+  ivec3(0,3,1),
+  ivec3(0,2,3),
+  ivec3(26,2,30),
+  ivec3(31,26,30),
+  ivec3(26,31,27),
+  ivec3(21,26,27),
+  ivec3(2,26,14),
+  ivec3(26,21,14),
+  ivec3(8,36,45),
+  ivec3(36,8,35),
+  ivec3(36,25,45),
+  ivec3(25,36,35),
+  ivec3(7,47,44),
+  ivec3(8,47,7),
+  ivec3(47,45,44),
+  ivec3(47,8,45),
+  ivec3(28,21,27),
+  ivec3(24,25,35),
+  ivec3(37,38,45),
+  ivec3(25,37,45),
+  ivec3(34,48,38),
+  ivec3(48,34,32),
+  ivec3(10,9,3),
+  ivec3(9,10,15),
+  ivec3(17,16,18),
+  ivec3(13,16,12),
+  ivec3(16,10,12),
+  ivec3(16,17,15),
+  ivec3(10,16,15),
+  ivec3(19,35,18),
+  ivec3(19,24,35),
+  ivec3(19,23,24),
+  ivec3(16,19,18),
+  ivec3(34,33,32),
+  ivec3(33,34,28),
+  ivec3(33,31,32),
+  ivec3(31,33,27),
+  ivec3(33,28,27),
+  ivec3(11,10,3),
+  ivec3(10,11,12),
+  ivec3(11,13,12),
+  ivec3(13,11,14),
+  ivec3(11,2,14),
+  ivec3(2,11,3),
+  ivec3(28,22,21),
+  ivec3(21,22,14),
+  ivec3(34,29,28),
+  ivec3(24,29,25),
+  ivec3(23,29,24),
+  ivec3(29,22,28),
+  ivec3(22,29,23),
+  ivec3(29,37,25),
+  ivec3(37,29,38),
+  ivec3(29,34,38),
+  ivec3(19,20,23),
+  ivec3(20,13,14),
+  ivec3(20,16,13),
+  ivec3(20,19,16),
+  ivec3(22,20,14),
+  ivec3(20,22,23)
+);
 vec2 readingFlow(vec2 p,float r){
-  vec3 f=vec3(0.);
-  f+=posePoint(p,vec2(160,64),vec2(144,64),r);
-  f+=posePoint(p,vec2(130,92),vec2(107,101),r);
-  f+=posePoint(p,vec2(78,124),vec2(50,132),r);
-  f+=posePoint(p,vec2(125,131),vec2(102,169),r);
-  f+=posePoint(p,vec2(164,128),vec2(151,162),r);
-  f+=posePoint(p,vec2(116,146),vec2(101,184),r);
-  f+=posePoint(p,vec2(130,155),vec2(117,201),r);
-  f+=posePoint(p,vec2(145,185),vec2(133,216),r);
-  f+=posePoint(p,vec2(211,163),vec2(190,176),r);
-  f+=posePoint(p,vec2(269,152),vec2(222,103),r);
-  f+=posePoint(p,vec2(237,109),vec2(202,87),r);
-  f+=posePoint(p,vec2(249,191),vec2(223,185),r);
-  f+=posePoint(p,vec2(93,204),vec2(85,228),r);
-  f+=posePoint(p,vec2(151,237),vec2(151,237),r);
-  f+=posePoint(p,vec2(215,238),vec2(215,238),r);
-  return f.xy/max(f.z,1e-10);
+  for(int i=0;i<88;i++){
+    ivec3 ids=headTriangles[i];
+    vec4 l0=headLandmarks[ids.x],l1=headLandmarks[ids.y],l2=headLandmarks[ids.z];
+    vec2 a=mix(l0.xy,l0.zw,r),b=mix(l1.xy,l1.zw,r),c=mix(l2.xy,l2.zw,r);
+    if(any(lessThan(p,min(a,min(b,c))-.001))||any(greaterThan(p,max(a,max(b,c))+.001)))continue;
+    vec2 v=b-a,w=c-a,d=p-a;
+    float det=v.x*w.y-v.y*w.x;
+    if(abs(det)<.001)continue;
+    float j=(d.x*w.y-d.y*w.x)/det,k=(v.x*d.y-v.y*d.x)/det;
+    float u=1.-j-k;
+    if(min(u,min(j,k))>=-.0001)return (l0.zw-l0.xy)*u+(l1.zw-l1.xy)*j+(l2.zw-l2.xy)*k;
+  }
+  return vec2(0.);
+}
+vec4 blendCel(vec4 a,vec4 b,float f){
+  // Premultiplied interpolation avoids a second dark outline at the silhouette.
+  float alpha=mix(a.a,b.a,f);
+  return vec4(mix(a.rgb*a.a,b.rgb*b.a,f)/max(alpha,.00001),alpha);
 }
 // Book-local projected leaf: the spine never moves. The fold rolls from the
 // right stack to the left, visible only above the illustrated front covers.
@@ -345,7 +484,10 @@ void main(){
     float skin=smoothstep(.10,.24,original.r-original.b)*smoothstep(.48,.72,original.r);
     float left=region(p,vec2(1096.,423.),vec2(25.,21.));
     float right=region(p,vec2(1294.,432.),vec2(32.,23.));
-    vec2 delta=vec2(-left*1.2+right*2.8,left*.9+right*2.5);
+    // Launch hand moves first; receiving hand settles after the leaf crosses.
+    float launch=1.-smoothstep(.30,.76,uPageProgress);
+    float receive=smoothstep(.35,.76,uPageProgress);
+    vec2 delta=vec2(-left*2.3*receive+right*3.5*launch,left*1.6*receive+right*2.5*launch);
     q+=delta*skin*uPageGrip*uMotion/uPlacement.zw;
   }
   bool inside=all(greaterThanEqual(q,vec2(0)))&&all(lessThanEqual(q,vec2(1)));
@@ -357,29 +499,43 @@ void main(){
   if(inside&&headMask>0.){
     float r=clamp(uReading,0.,1.);
     float c=clamp(uCelestial,0.,1.);
-    vec2 pivot=vec2(825.,325.);
-    float anchor=1.-smoothstep(285.,350.,spritePx.y);
-    // Align corresponding facial and ornament features, keeping the neck anchored.
+    // The pose uses a single source silhouette, with a neck-local weight.
     vec2 cropScale=vec2(704./1208.,759./1302.);
     vec2 crop=spritePx*cropScale-vec2(330.,-45.);
-    vec2 flow=vec2(0.);
-    if(r>0.&&r<1.)flow=readingFlow(crop,r)/cropScale*anchor;
-    vec2 basePx=spritePx-flow*r;
-    // A brief celestial lift is deliberately small, not a facial redesign.
-    basePx=pivot+rotate2(basePx-pivot,.045*c*anchor);
+    // A single rigid head group pitches around its own center. A smooth
+    // neck weight absorbs the motion without shearing the braids or jewelry.
+    vec2 center=vec2(156.,148.);
+    vec2 destination=center+vec2(-23.,24.)*r;
+    float theta=.51*r-.035*c;
+    float cs=cos(theta),sn=sin(theta);
+    vec2 relative=(crop-destination)/(1.-.035*r);
+    vec2 rotated=vec2(cs*relative.x-sn*relative.y,sn*relative.x+cs*relative.y)+center;
+    float neck=1.-smoothstep(204.,248.,crop.y);
+    // The long ponytail is a secondary mass, not part of the rotating skull.
+    neck*=1.-smoothstep(222.,292.,crop.x)*smoothstep(170.,209.,crop.y);
+    vec2 baseCrop=mix(crop,rotated,neck);
+    vec2 basePx=(baseCrop+vec2(330.,-45.))/cropScale;
     vec2 baseUV=basePx/vec2(1208.,1302.);
     vec4 baseInk=texture(uIone,baseUV);
     float eyes=region(baseUV,vec2(.675,.112),vec2(.061,.027));
-    baseInk=mix(baseInk,texture(uBlinkTexture,baseUV),smoothstep(.28,.82,uBlink)*eyes);
-    vec2 readPx=spritePx+flow*(1.-r);
-    // Registered neck/collar alignment between the 1208x1302 base and 1112x1414 pose.
-    vec2 readUV=(readPx+vec2(-65.,32.))/vec2(1112.,1414.);
-    vec4 readInk=vec4(0.);
-    if(all(greaterThanEqual(readUV,vec2(0)))&&all(lessThanEqual(readUV,vec2(1.))))readInk=texture(uReadTexture,readUV);
-    // A blink-timed cel swap avoids transparent doubled facial outlines.
-    // Each cel is warped toward corresponding midpoint landmarks before switching.
-    vec4 blend=r<.5?baseInk:readInk;
-    ink=mix(ink,blend,headMask);
+    float poseBlink=1.-smoothstep(.035,.14,abs(r-.5));
+    float blink=smoothstep(.06,.88,max(uBlink,poseBlink));
+    vec4 closed=texture(uBlinkTexture,baseUV);
+    baseInk=blendCel(baseInk,closed,blink*eyes);
+    // Register only the eye expression from the second artwork, in the
+    // source coordinate system of the single moving head group.
+    float gaze=smoothstep(.44,.56,r)*(1.-blink);
+    vec4 blend=baseInk;
+    if(eyes*gaze>.001){
+      vec2 readCrop=baseCrop+readingFlow(baseCrop,0.);
+      vec2 readPx=(readCrop+vec2(330.,-45.))/cropScale;
+      vec2 readUV=(readPx+vec2(-65.,32.))/vec2(1112.,1414.);
+      if(all(greaterThanEqual(readUV,vec2(0)))&&all(lessThanEqual(readUV,vec2(1.)))){
+        vec4 readInk=texture(uReadTexture,readUV);
+        blend=blendCel(baseInk,readInk,eyes*gaze);
+      }
+    }
+    ink=blendCel(ink,blend,headMask);
   }
   // Two moving fields, restricted to violet cloth below the waist and away from skin.
   // Preserve painted folds while bringing out the gold-white star filaments.

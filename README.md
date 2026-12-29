@@ -174,7 +174,7 @@ npm run build:ione
 npm run preview:ione
 ```
 
-Import `apps/ione/dist/index.html` as a **separate** Web wallpaper; do not use the AION sync command on IONE. Add `?preview` in the browser to show controls. The current renderer includes the character rig with reading, page turns and celestial attention, a sleeping companion with ear and tail gestures, independently timed environment, rare cosmic events (meteor showers, auroras, constellations and AION), cursor starlight, native audio input and shared breeze. Native 4K artwork and Wallpaper Engine desktop validation are pending.
+Import `apps/ione/dist/index.html` as a **separate** Web wallpaper; do not use the AION sync command on IONE. Add `?preview` in the browser to show controls. The current renderer includes the character rig with continuous head and gaze motion, reading, page turns and celestial attention, a sleeping companion with ear and tail gestures, independently timed environment, rare cosmic events (meteor showers, auroras, constellations and AION), cursor starlight, native audio input and shared breeze. Native 4K artwork and Wallpaper Engine desktop validation are pending.
 
 See [IONE development and desktop guide](docs/ione-integration.md).
 

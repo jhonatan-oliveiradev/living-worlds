@@ -52,11 +52,11 @@ test('living observatory registers independent radiance and companion settings',
   assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
 });
 
-import {attentionAt} from '../apps/ione/src/behavior.ts';
+import {attentionAt,readingTransition} from '../apps/ione/src/behavior.ts';
 test('attention cycles from observing to reading and smoothly returns',()=>{
   assert.equal(attentionAt(0).mode,'observing');
   assert.equal(attentionAt(5).reading,0);
-  assert.ok(attentionAt(5.6).reading>.4&&attentionAt(5.6).reading<.6);
+  assert.ok(attentionAt(5+readingTransition/2).reading>.4&&attentionAt(5+readingTransition/2).reading<.6);
   assert.equal(attentionAt(8).reading,1);
   assert.ok(attentionAt(16.4).reading<1e-9);
   assert.equal(attentionAt(20).mode,'observing');
@@ -141,4 +141,31 @@ test('manual cosmic event takes precedence and releases the natural calendar aft
   assert.equal(cosmicAt(53,false,manual).code,0);
   const project=JSON.parse(readFileSync(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
   assert.deepEqual(project.general.properties.cosmicEvents,{text:'Rare cosmic events',type:'bool',value:true});
+});
+
+test('registered head mesh retains triangle winding through the entire transition',()=>{
+  const shader=readFileSync(new URL('../apps/ione/src/shaders/rig.frag',import.meta.url),'utf8');
+  const points=shader.split('const vec4 headLandmarks')[1].split(');')[0];
+  const triangles=shader.split('const ivec3 headTriangles')[1].split(');')[0];
+  const landmarks=[...points.matchAll(/vec4\((\d+)\.,(\d+)\.,(\d+)\.,(\d+)\.\)/g)].map(m=>m.slice(1).map(Number));
+  const faces=[...triangles.matchAll(/ivec3\((\d+),(\d+),(\d+)\)/g)].map(m=>m.slice(1).map(Number));
+  assert.equal(landmarks.length,49);assert.equal(faces.length,88);
+  for(const indices of faces){
+    let direction=0;
+    for(let i=0;i<=100;i++){
+      const r=i/100;
+      const [a,b,c]=indices.map(n=>{const l=landmarks[n];return [l[0]+(l[2]-l[0])*r,l[1]+(l[3]-l[1])*r];});
+      const cross=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+      assert.ok(Math.abs(cross)>.01);
+      if(!i)direction=Math.sign(cross);
+      assert.equal(Math.sign(cross),direction);
+    }
+  }
+});
+test('head easing has stationary endpoints and blink closes smoothly during turn',()=>{
+  const start=5,dt=.001,turn=readingTransition;
+  assert.ok(attentionAt(start+dt).reading<1e-7);
+  assert.ok(1-attentionAt(start+turn-dt).reading<1e-7);
+  assert.ok(attentionAt(start+turn*.50).transitionBlink>.99);
+  assert.equal(attentionAt(start+turn*.50-.2).transitionBlink,0);
 });

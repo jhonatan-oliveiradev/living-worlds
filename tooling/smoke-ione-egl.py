@@ -87,6 +87,7 @@ no_cat=render_controls(.85,.85,0.)
 reading=render_controls(.85,.85,1.,1.)
 transition=render_controls(.85,.85,1.,.5,0.,1.)
 celestial=render_controls(.85,.85,1.,0.,1.)
+head_poses=[(f'head-{round(r*1000):04}-{round(blink*100):03}',render_controls(.85,.85,1.,r,0.,blink)) for r,blink in [(0.,0.),(.15,0.),(.30,.7),(.45,1.),(.499,0.),(.501,0.),(.60,.4),(.75,0.),(.90,0.),(1.,0.),(1.,1.)]]
 pages=[(f'page-{i}',render_controls(.85,.85,1.,1.,0.,0.,v,1.)) for i,v in enumerate([.12,.25,.5,.75,.88])]
 settled=render_controls(.85,.85,1.,1.,0.,0.,1.,0.)
 ears=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,1.,0.)
@@ -94,7 +95,7 @@ tail=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,0.,1.)
 cosmic=[(name,render_controls(.85,.85,1.,1.,cosmic=code,cosmic_progress=.5,cosmic_opacity=1.)) for code,name in enumerate(['shower','aurora','constellation','aion'],1)]
 cosmic_off=render_controls(.85,.85,1.,1.,cosmic=2.,cosmic_progress=.5,cosmic_opacity=0.)
 if len(sys.argv)>1:
- for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages+cosmic:
+ for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages+cosmic+head_poses:
   Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
@@ -137,4 +138,23 @@ for name,data in cosmic:
  assert changed(reading,data,(1350,233,1360,245))==0,(name,'opaque face')
  assert changed(reading,data,(1210,570,1480,800))==0,(name,'skirt')
  print(name,changed(reading,data,(150,10,1740,330)),'sky pixels changed')
-print('GLES3: twenty-six frames rendered; curled page, cosmic events, cat gestures, preserved foreground and prior regression checks; no GL errors.')
+# The same head silhouette follows the turn. Adjacent midpoint frames must
+# stay close even when the caller supplies no transition blink.
+head=dict(head_poses)
+for name,data in head_poses:
+ assert changed(reading,data,(1050,350,1290,463))==0,(name,'book')
+ assert changed(reading,data,(1210,570,1480,800))==0,(name,'skirt')
+ assert changed(reading,data,(830,750,990,850))==0,(name,'cat')
+assert changed(head['head-1000-000'],head['head-1000-100'],(1320,200,1400,280))>40,'reading blink'
+def mean_delta(a,b,rect):
+ x1,y1,x2,y2=rect
+ total=0
+ for y in range(y1,y2):
+  for x in range(x1,x2):
+   k=(h-1-y)*w*4+x*4
+   total+=sum(abs(a[k+j]-b[k+j]) for j in range(3))
+ return total/((x2-x1)*(y2-y1)*3)
+delta=mean_delta(head['head-0499-000'],head['head-0501-000'],(1280,115,1540,305))
+print('head midpoint mean channel delta',round(delta,3))
+assert delta<2.0,'head transition must not contain a hard pose cut'
+print('GLES3: thirty-seven frames rendered; continuous head/gaze, reading blink, curled page, cosmic events and prior regression checks; no GL errors.')

@@ -12,7 +12,9 @@ export function clamp01(n:number){return Math.max(0,Math.min(1,n));}
 export type AttentionMode = 'observing'|'reading'|'returning'|'celestial';
 export interface AttentionPose { reading:number; celestial:number; transitionBlink:number; mode:AttentionMode }
 const smooth=(n:number)=>{const x=clamp01(n);return x*x*(3-2*x);};
-const readingStart=5,readingHold=9,readingTransition=1.2,readingPeriod=37;
+export const readingTransition=1.55;
+const readingStart=5,readingHold=8.3,readingPeriod=37;
+const poseEase=(n:number)=>{const x=clamp01(n);return x*x*x*(x*(x*6-15)+10);};
 function readingElapsed(time:number,manualReading?:number):number {
   const phase=manualReading!==undefined&&time>=manualReading?time-manualReading+readingStart:time;
   const cycle=((phase%readingPeriod)+readingPeriod)%readingPeriod;
@@ -25,12 +27,12 @@ export function attentionAt(time:number, enabled=true, manualReading?:number, ce
   let reading=0;
   let transitionBlink=0;
   if(elapsed>=0&&elapsed<duration){
-    reading=smooth(elapsed/readingTransition)*smooth((duration-elapsed)/readingTransition);
-    const blinkAt=(center:number)=>Math.max(0,1-Math.abs(elapsed-center)/.14);
-    transitionBlink=Math.max(blinkAt(readingTransition*.48),blinkAt(duration-readingTransition*.48));
+    reading=poseEase(elapsed/readingTransition)*poseEase((duration-elapsed)/readingTransition);
+    const blinkAt=(center:number)=>1-smooth((Math.abs(elapsed-center)-.035)/.135);
+    transitionBlink=Math.max(blinkAt(readingTransition*.50),blinkAt(duration-readingTransition*.50));
   }
   const since=celestialStart===undefined?Infinity:time-celestialStart;
-  const celestial=since>=0&&since<4.6?smooth(since/.65)*smooth((4.6-since)/1.2):0;
+  const celestial=since>=0&&since<4.6?poseEase(since/1.0)*poseEase((4.6-since)/1.4):0;
   // An astronomical event briefly takes precedence over reading.
   reading*=1-celestial;
   const mode:AttentionMode=celestial>.05?'celestial':reading>.95?'reading':reading>.05?(elapsed>readingHold+readingTransition?'returning':'reading'):'observing';
