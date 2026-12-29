@@ -140,15 +140,15 @@ living-worlds/
 | 00 | Creative direction, repository foundation, and technical discovery | Initial implementation |
 | 01 | AION singularity renderer and visual composition | Initial implementation |
 | 02 | Procedural environment and ambient simulation | Initial implementation |
-| 03 | Interaction, audio response, and user preferences | Planned |
+| 03 | Interaction, audio response, and user preferences | Initial implementation |
 | 04 | Cinematic direction and performance tuning | Initial implementation |
-| 05 | Wallpaper Engine integration and display testing | Planned |
+| 05 | Wallpaper Engine integration and display testing | Desktop baseline validated |
 | 06 | AION preview, packaging, and release preparation | Planned |
 | 07 | Original character production and remaining worlds | Planned |
 
 ### Development status
 
-**Slice 01 — Cinematic AION development preview.** Procedural renderer, four color presets, optional cinematic drift, deep-space starfield and rare accretion pulses. No Workshop release yet. See [engineering notes and Windows import guide](docs/aion-foundation.md) and [cinematic slice notes](docs/aion-cinematic.md).
+**Slice 02 — Reactive Universe development preview.** Native audio response, adjustable exposure, local gravitational cursor field and opt-in adaptive render quality join the cinematic renderer, four palettes and ambient events. The previous desktop baseline is user-validated; the new controls require Windows acceptance. No Workshop release yet. See [engineering notes](docs/aion-foundation.md), [cinematic slice](docs/aion-cinematic.md), [desktop sync guide](docs/aion-desktop-acceptance.md) and [reactive slice](docs/aion-reactive.md).
 
 ## Develop AION locally
 
@@ -159,7 +159,7 @@ npm run check
 npm run preview
 ```
 
-Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. Windows Wallpaper Engine acceptance and GPU profiling are still pending.
+Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. The desktop baseline has been accepted by the creator; Slice 02 native audio, adaptive quality and GPU profiling still require Windows validation.
 
 ## Art & quality principles
 

@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { frameDue, viewport } from '@living-worlds/core';
-import { bindWallpaperHost, numberProperty } from '@living-worlds/wallpaper-bridge';
+import { frameDue, viewport, AdaptiveQuality, adaptiveBudgets } from '@living-worlds/core';
+import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '@living-worlds/wallpaper-bridge';
+import { AudioEnvelope } from './audio';
 import { grainTexture, geodesics } from './geodesics';
 import { defaults, applyProperties, type Settings } from './settings';
 import { cinematicPose, cosmicPulse } from './cinematic';
@@ -24,11 +25,19 @@ let resources: { scene: T.Scene; camera: T.Camera; geometry: T.PlaneGeometry; ma
 let hostPaused = false, localPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dirty = true, contextLost = false, shaderFailed = false, disposed = false, frame = 0, last = -Infinity, previous = 0, time = 0, activeTime = 0;
 const mouse = new T.Vector2(), target = new T.Vector2(), velocity = new T.Vector2(), shaderMouse = new T.Vector2();
+const audio = new AudioEnvelope(), adaptive = new AdaptiveQuality();
+let audioCallbacks = 0, lastDiagnostics = -Infinity;
+const audioBinding = bindWallpaperAudio(samples => {
+  if (!disposed && !hostPaused && !localPaused && !document.hidden && settings.audio) {
+    audioCallbacks++; audio.push(samples, performance.now());
+  }
+});
 const baseCenter = new T.Vector2();
 let baseRadius = 1;
 const U = {
   grain: { value: null as T.DataTexture | null }, rays: { value: null as T.DataTexture | null },
   size: { value: new T.Vector2() }, center: { value: new T.Vector2() }, mouse: { value: shaderMouse }, velocity: { value: velocity },
+  audioBands: { value: new T.Vector3() }, exposure: { value: 1 }, cursorField: { value: 0 }, cursorPoint: { value: mouse },
   radius: { value: 1 }, time: { value: 0 }, infall: { value: 0 }, heat: { value: 0 }, emission: { value: 1 },
   tilt: { value: .16 }, labMode: { value: 1 }, gravity: { value: 1 },
   roll: { value: 0 }, background: { value: .65 }, intensity: { value: 1 },
@@ -37,17 +46,21 @@ const U = {
   dustColor: { value: new T.Vector3() }, baseColor: { value: new T.Vector3() }, nebulaTone: { value: new T.Vector3() },
 };
 function setSettings(next: Settings) {
+  const layoutChanged = next.quality !== settings.quality || next.scale !== settings.scale || next.position !== settings.position || next.fps !== settings.fps;
+  if (next.quality !== settings.quality || next.fps !== settings.fps) { adaptive.reset(true); last = -Infinity; previous = 0; }
+  if (!next.audio || !settings.audio) audio.reset();
   settings = next; hud.hidden = !settings.hud; diagnostics.hidden = !settings.diagnostics; updateDiagnostics(); dirty = true;
-  if (renderer && !contextLost && !shaderFailed) resize();
+  if (renderer && !contextLost && !shaderFailed && layoutChanged) resize();
+  else schedule();
   syncControls();
 }
 function syncControls() {
-  for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor'] as const) {
+  for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField'] as const) {
     const el = document.getElementById(key) as HTMLInputElement | HTMLSelectElement;
     el.value = String(settings[key]);
   }
   (document.getElementById('hud-toggle') as HTMLInputElement).checked = settings.hud;
-  for (const key of ['cinematic','events','diagnostics'] as const) (document.getElementById(key) as HTMLInputElement).checked = settings[key];
+  for (const key of ['cinematic','events','diagnostics','audio'] as const) (document.getElementById(key) as HTMLInputElement).checked = settings[key];
   document.getElementById('pause')!.textContent = localPaused ? 'Play' : 'Pause';
 }
 const unbind = bindWallpaperHost({
@@ -57,7 +70,7 @@ const unbind = bindWallpaperHost({
     if (fps !== undefined) setSettings({ ...settings, fps });
   },
   setPaused(paused) {
-    hostPauseSignals++; hostPaused = paused; previous = 0; dirty = true;
+    hostPauseSignals++; hostPaused = paused; previous = 0; audio.reset(); adaptive.reset(); dirty = true;
     if (paused) { cancelAnimationFrame(frame); frame = 0; }
     else { resize(); schedule(); }
     updateDiagnostics();
@@ -65,12 +78,12 @@ const unbind = bindWallpaperHost({
 });
 function resize() {
   if (disposed || !renderer || contextLost || hostPaused || document.hidden) { dirty = true; return; }
-  const v = viewport(innerWidth, innerHeight, devicePixelRatio, settings.quality, settings.position / 100, settings.scale / 100, renderer.capabilities.maxTextureSize);
+  const v = viewport(innerWidth, innerHeight, devicePixelRatio, settings.quality, settings.position / 100, settings.scale / 100, renderer.capabilities.maxTextureSize, adaptiveBudgets[adaptive.level]);
   if (canvas.width !== v.width || canvas.height !== v.height) renderer.setSize(v.width, v.height, false);
   U.size.value.set(v.width, v.height);
   baseCenter.set(v.centerX, v.centerY);
   baseRadius = v.radius;
-  status.value = v.width + ' × ' + v.height + ' · ' + settings.fps + ' FPS cap';
+  status.value = v.width + ' × ' + v.height + ' · ' + settings.fps + ' FPS cap' + (settings.quality === 'adaptive' ? ' · Adaptive ' + (adaptive.level + 1) + '/4' : '');
   dirty = true; schedule();
 }
 function updateDiagnostics() {
@@ -78,7 +91,12 @@ function updateDiagnostics() {
   diagnostics.value = 'AION · Runtime diagnostics\n' + 
     'Mouse: ' + mouseEvents + ' · Pointer: ' + pointerEvents + '\n' +
     'Host: ' + (hostPaused ? 'paused' : 'running') + ' · signals: ' + hostPauseSignals + '\n' +
-    'Local: ' + (localPaused ? 'paused' : 'running') + ' · Cursor: ' + settings.cursor + '%';
+    'Local: ' + (localPaused ? 'paused' : 'running') + ' · Cursor: ' + settings.cursor + '%' + '\n' +
+    'Audio: ' + (audioBinding.available ? (settings.audio ? 'enabled' : 'off') : 'host unavailable') +
+    ' · packets: ' + audioCallbacks + '\n' +
+    'Bands: ' + U.audioBands.value.toArray().map(v => Math.round(v * 100)).join(' / ') + '\n' +
+    'Render: ' + canvas.width + ' × ' + canvas.height + ' · ' + settings.quality +
+    (settings.quality === 'adaptive' ? ' ' + (adaptive.level + 1) + '/4' : '');
 }
 function schedule() {
   if (!frame && !disposed && !contextLost && !shaderFailed && !hostPaused && !document.hidden) frame = requestAnimationFrame(draw);
@@ -88,6 +106,7 @@ function draw(now: number) {
   if (disposed || !renderer || !resources || contextLost || shaderFailed || hostPaused || document.hidden) return;
   if (!frameDue(now, last, settings.fps)) { schedule(); return; }
   if (localPaused && !dirty) return;
+  if (!localPaused && previous && settings.quality === 'adaptive' && adaptive.sample(now - previous, settings.fps)) resize();
   const dt = previous ? Math.min(.1, (now - previous) / 1000) : 0;
   last = now; previous = now;
   if (!localPaused) {
@@ -103,7 +122,11 @@ function draw(now: number) {
   U.center.value.set(baseCenter.x + (pose.x + parallax.x) * U.size.value.y, baseCenter.y + (pose.y + parallax.y) * U.size.value.y);
   U.radius.value = baseRadius * pose.zoom;
   U.roll.value = pose.roll;
-  U.infall.value = cosmicPulse(activeTime, settings.events);
+  if (!localPaused) U.audioBands.value.fromArray(audio.update(now, dt, settings.audio)).multiplyScalar(settings.audioStrength / 100);
+  if (!settings.audio) U.audioBands.value.set(0, 0, 0);
+  U.exposure.value = settings.exposure / 100;
+  U.cursorField.value = settings.cursorField / 100 * settings.cursor / 100;
+  U.infall.value = Math.min(1, cosmicPulse(activeTime, settings.events) + U.audioBands.value.x * .18);
   U.background.value = settings.background / 100;
   U.intensity.value = settings.intensity / 100;
   const palette = palettes[settings.preset];
@@ -122,6 +145,7 @@ function draw(now: number) {
   renderer.render(resources.scene, resources.camera);
   if (!shaderFailed) canvas.dataset.ready = 'true';
   dirty = false;
+  if (now - lastDiagnostics >= 250) { updateDiagnostics(); lastDiagnostics = now; }
   if (!localPaused) schedule();
 }
 function fail(message: string) {
@@ -146,10 +170,10 @@ function init() {
   } catch (e) { console.error(e); fail('AION · WebGL 2 unavailable'); renderer?.dispose(); renderer = undefined; }
 }
 const events = new AbortController(); const opts = { signal: events.signal };
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; cancelAnimationFrame(frame); frame = 0; fail('AION · Graphics context lost'); }, opts);
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); contextLost = true; audio.reset(); adaptive.reset(); cancelAnimationFrame(frame); frame = 0; fail('AION · Graphics context lost'); }, opts);
 canvas.addEventListener('webglcontextrestored', () => { contextLost = false; shaderFailed = false; canvas.hidden = false; fallback.hidden = true; previous = 0; resize(); schedule(); }, opts);
-window.addEventListener('resize', resize, opts);
-document.addEventListener('visibilitychange', () => { previous = 0; if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else { dirty = true; resize(); schedule(); } }, opts);
+window.addEventListener('resize', () => { adaptive.reset(); resize(); }, opts);
+document.addEventListener('visibilitychange', () => { previous = 0; audio.reset(); adaptive.reset(); if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else { dirty = true; resize(); schedule(); } }, opts);
 // CEF desktop injection is documented as mouse movement. Handle legacy mousemove
 // as well as Pointer Events, without relying on pointerenter/leave or focus.
 function onCursor(e: MouseEvent) {
@@ -162,18 +186,18 @@ function onCursor(e: MouseEvent) {
 }
 window.addEventListener('mousemove', onCursor, { ...opts, capture: true, passive: true });
 window.addEventListener('pointermove', onCursor, { ...opts, capture: true, passive: true });
-for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor'] as const) {
+for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField'] as const) {
   const el = document.getElementById(key) as HTMLInputElement | HTMLSelectElement;
   el.addEventListener('input', () => setSettings(applyProperties(settings, { [key]: { value: (key === 'quality' || key === 'preset') ? el.value : Number(el.value) } })), opts);
 }
-for (const key of ['cinematic','events','diagnostics'] as const) {
+for (const key of ['cinematic','events','diagnostics','audio'] as const) {
   document.getElementById(key)!.addEventListener('change', e => setSettings(applyProperties(settings, { [key]: { value: (e.target as HTMLInputElement).checked } })), opts);
 }
 document.getElementById('hud-toggle')!.addEventListener('change', e => setSettings({ ...settings, hud: (e.target as HTMLInputElement).checked }), opts);
-document.getElementById('pause')!.addEventListener('click', () => { localPaused = !localPaused; previous = 0; dirty = true; syncControls(); updateDiagnostics(); schedule(); }, opts);
-document.getElementById('reset')!.addEventListener('click', () => { activeTime = 0; time = 0; mouse.set(0,0); target.set(0,0); setSettings({ ...defaults, fps: settings.fps }); }, opts);
+document.getElementById('pause')!.addEventListener('click', () => { localPaused = !localPaused; previous = 0; audio.reset(); adaptive.reset(); dirty = true; syncControls(); updateDiagnostics(); schedule(); }, opts);
+document.getElementById('reset')!.addEventListener('click', () => { activeTime = 0; time = 0; audio.reset(); adaptive.reset(true); mouse.set(0,0); target.set(0,0); setSettings({ ...defaults, fps: settings.fps }); }, opts);
 function dispose() {
-  disposed = true; cancelAnimationFrame(frame); events.abort(); unbind();
+  disposed = true; cancelAnimationFrame(frame); events.abort(); unbind(); audioBinding.dispose();
   resources?.material.dispose(); resources?.geometry.dispose(); resources?.grain.dispose(); resources?.rays.dispose(); renderer?.dispose();
 }
 window.addEventListener('pagehide', e => { if (!e.persisted) dispose(); }, opts);

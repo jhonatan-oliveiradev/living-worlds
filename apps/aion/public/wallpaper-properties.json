@@ -70,6 +70,10 @@
         "value": "balanced"
       },
       {
+        "label": "Adaptive",
+        "value": "adaptive"
+      },
+      {
         "label": "Native",
         "value": "native"
       }
@@ -146,5 +150,35 @@
     "text": "Runtime diagnostics",
     "value": false,
     "order": 15
+  },
+  "cursorField": {
+    "type": "slider",
+    "text": "Gravitational cursor field",
+    "min": 0,
+    "max": 100,
+    "value": 0,
+    "order": 16
+  },
+  "exposure": {
+    "type": "slider",
+    "text": "Exposure",
+    "min": 50,
+    "max": 150,
+    "value": 100,
+    "order": 17
+  },
+  "audioStrength": {
+    "type": "slider",
+    "text": "Audio strength",
+    "min": 0,
+    "max": 100,
+    "value": 65,
+    "order": 18
+  },
+  "audio": {
+    "type": "bool",
+    "text": "Audio response",
+    "value": false,
+    "order": 19
   }
 }

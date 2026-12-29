@@ -14,7 +14,7 @@
       <label>Ambient events <input id="events" type="checkbox" checked></label>
       <label>Deep space <input id="background" type="range" min="0" max="100" value="65"></label>
       <label>Disk intensity <input id="intensity" type="range" min="20" max="150" value="100"></label>
-      <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="native">Native</option></select></label>
+      <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="adaptive">Adaptive</option><option value="native">Native</option></select></label>
       <label>Accretion speed <input id="speed" type="range" min="0" max="200" value="70"></label>
       <label>Gravity <input id="gravity" type="range" min="65" max="145" value="100"></label>
       <label>Tilt <input id="tilt" type="range" min="10" max="85" value="16"></label>
@@ -23,6 +23,10 @@
       <label>Size <input id="scale" type="range" min="60" max="150" value="100"></label>
       <label>Position <input id="position" type="range" min="25" max="75" value="58"></label>
       <label>Cursor influence <input id="cursor" type="range" min="0" max="100" value="75"></label>
+      <label>Gravitational cursor field <input id="cursorField" type="range" min="0" max="100" value="0"></label>
+      <label>Exposure <input id="exposure" type="range" min="50" max="150" value="100"></label>
+      <label>Audio response <input id="audio" type="checkbox"></label>
+      <label>Audio strength <input id="audioStrength" type="range" min="0" max="100" value="65"></label>
       <label>Runtime diagnostics <input id="diagnostics" type="checkbox"></label>
       <label>Observatory <input id="hud-toggle" type="checkbox"></label>
       <button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button>

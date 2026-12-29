@@ -39,3 +39,7 @@ npm run wallpaper:sync -- "C:\path\to\your\AION-project"
 4. Reopen Wallpaper Engine, select AION and apply it. Its property panel should now include all 16 AION settings, including Cursor influence and Runtime diagnostics. Actual editor compatibility requires Windows confirmation. The sync command makes a timestamped manifest backup; it does not publish.
 
 Validation: 12/12 unit tests, TypeScript and production build passed. Chromium SwiftShader rendered the legacy mouse-only event, canceled GL draws on simulated host pause, deferred resize and resumed. Local sync fixture verified 16 properties + existing scheme color, thumbnail and manifest backup. This does not confirm native game detection or actual CEF event delivery.
+
+## Follow-up
+
+The creator confirmed the desktop build worked after the WSL path conversion and sync on 2026-12-29. For the next version, see [Slice 02](aion-reactive.md) for 20 current properties and updated WSL instructions.

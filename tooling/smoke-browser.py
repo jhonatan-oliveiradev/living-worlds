@@ -64,6 +64,8 @@ with sync_playwright() as p:
     live.on("pageerror", lambda err: errs.append(str(err)))
     live.on("console", lambda msg: errs.append(msg.text) if msg.type == "error" else None)
     live.add_init_script("""window.drawCalls=0;
+      window.audioRegistrations=0;
+      window.wallpaperRegisterAudioListener=fn=>{window.audioRegistrations++;window.injectAudio=fn;};
       for(const key of ['drawArrays','drawElements']) {
         const original=WebGL2RenderingContext.prototype[key];
         WebGL2RenderingContext.prototype[key]=function(...args){window.drawCalls++;return original.apply(this,args);};
@@ -77,6 +79,31 @@ with sync_playwright() as p:
     live.wait_for_timeout(900)
     assert "Mouse: 1" in live.locator("#diagnostics-panel").text_content()
     assert before != live.locator("canvas").screenshot(), "Legacy MouseEvent must change actual canvas rendering"
+    live.wait_for_timeout(1000)
+    field_off = live.locator("canvas").screenshot()
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({cursorField:{value:100}})")
+    live.wait_for_timeout(500)
+    assert field_off != live.locator("canvas").screenshot(), "Cursor field must change actual canvas"
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({cursor:{value:0},audio:{value:true},audioStrength:{value:100}})")
+    live.wait_for_timeout(700)
+    assert live.evaluate("window.audioRegistrations") == 1
+    silent = live.locator("canvas").screenshot()
+    live.evaluate("window.audioTimer=setInterval(()=>injectAudio(Array(128).fill(.9)),30)")
+    live.wait_for_timeout(900)
+    assert "Audio: enabled" in live.locator("#diagnostics-panel").text_content()
+    assert "Bands: 0 / 0 / 0" not in live.locator("#diagnostics-panel").text_content()
+    assert silent != live.locator("canvas").screenshot(), "Native audio injection must change actual canvas"
+    live.evaluate("clearInterval(window.audioTimer); wallpaperPropertyListener.applyUserProperties({audio:{value:false}})")
+    live.wait_for_timeout(500)
+    assert "Bands: 0 / 0 / 0" in live.locator("#diagnostics-panel").text_content()
+    original = live.locator("canvas").screenshot()
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({exposure:{value:150}})")
+    live.wait_for_timeout(500)
+    assert original != live.locator("canvas").screenshot(), "Exposure must change actual canvas"
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({quality:{value:'adaptive'}})")
+    live.wait_for_timeout(400)
+    assert "adaptive" in live.locator("#diagnostics-panel").text_content()
+    print("PASS: native audio callback, visual response, audio off, exposure, adaptive mode")
     live.evaluate("wallpaperPropertyListener.setPaused(true)")
     count = live.evaluate("window.drawCalls")
     live.set_viewport_size({"width":800,"height":450})

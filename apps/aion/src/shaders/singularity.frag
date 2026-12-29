@@ -1,7 +1,13 @@
 uniform sampler2D rays,grain;
 uniform vec2 size,center,mouse;
 uniform float time,radius,infall,heat,emission,tilt,labMode,gravity;
-uniform float roll,background,intensity;
+uniform float roll,background,intensity,exposure,cursorField;
+uniform vec3 audioBands;
+uniform vec2 cursorPoint;
+vec2 cursorWarp(vec2 p){
+ vec2 delta=p-cursorPoint*.5*vec2(size.x/size.y,1.);
+ return delta*cursorField*.18*exp(-dot(delta,delta)*28.);
+}
 uniform vec3 primaryColor,secondaryColor,highlightColor,haloColor,dustColor,baseColor,nebulaTone;
 float noise2(vec2 v){return textureLod(grain,(v+.5)/512.,0.).r;}
 float fb(vec2 v){
@@ -102,6 +108,7 @@ float hash21(vec2 p) {
     vec2 velocity = velocityInput;
     velocity.x *= aspect;
     domain += (warpB - 0.5) * 1.18;
+    domain -= cursorWarp(p)*1.72;
     domain -= velocity * pointerField * 1.8;
 
     float liquid = fbm(domain * 1.1 + warpA * 0.72 + tick * 0.55);
@@ -143,10 +150,10 @@ void main(){
  float nearDisk=layer(d,phi,inc,b,1.);
  float farDisk=.43*layer(d,phi+3.14159265,inc,b,-1.);
  float beam=pow(1.-.55*d.x-.28*d.y,2.);
- float light=2.*emission*spark+farDisk*.69+beam*(.064*exp(-abs(h)*5.)+(.79+infall*.65)*exp(-abs(h)*89.)+.24*exp(-abs(h-.055)*42.));
+ float light=2.*emission*spark*(1.+audioBands.z*.35)+farDisk*.69+beam*(.064*exp(-abs(h)*5.)+(.79+infall*.65)*exp(-abs(h)*89.)+.24*exp(-abs(h-.055)*42.));
  float veil=1.-exp(-nearDisk*4.);
  light=light*smoothstep(.95,1.008,b)*(1.-veil)+nearDisk*(.69+.63*(1.-smoothstep(.85,1.85,b)));
- light*=intensity;
+ light*=intensity*(1.+audioBands.x*.22+audioBands.y*.12);
  vec3 col=primaryColor*(1.-exp(-light*1.9))+secondaryColor*(1.-exp(-light*light*.42))+highlightColor*smoothstep(1.6,5.,light);
  col+=haloColor*exp(-abs(h)*1.4)*smoothstep(.78,1.,b)+stars*.55*smoothstep(1.,2.,b);
  col*=1.-smoothstep(4.7,6.9,b);
@@ -155,6 +162,7 @@ void main(){
  // An aspect-correct sky extends beyond the accretion disk; it is occluded by the
  // shadow and gently warped near the lens. No external assets or extra draw calls.
  vec2 sky=(gl_FragCoord.xy-size*.5)/size.y + mouse*.018;
+ sky-=cursorWarp((gl_FragCoord.xy-size*.5)/size.y);
  sky-=p*radius/size.y*.38*gravity/max(dist*dist,.4);
  float distant=dust(sky,145.)*.38+dust(sky,290.)*.23;
  float occlusion=smoothstep(1.05,1.35,b);
@@ -162,6 +170,9 @@ void main(){
    col+=dustColor*distant*background*occlusion;
    col+=nebula(velocity)*nebulaTone*.35*background*smoothstep(1.18,2.85,b)*(1.-infall*.55);
  }
- gl_FragColor=vec4(baseColor+col,1.);
+ vec3 result=baseColor+col;
+ // Identity at 100%, bounded highlight compression for other exposures.
+ if(abs(exposure-1.)>.001) result=1.-pow(1.-clamp(result,0.,1.),vec3(exposure));
+ gl_FragColor=vec4(result,1.);
 }
 
