@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {blinkEnvelope,clamp01} from '../apps/ione/src/behavior.ts';
+test('blink has open rest pose and smooth closed peak',()=>{
+assert.equal(blinkEnvelope(0),0);assert.ok(blinkEnvelope(2.8)>.999);assert.ok(blinkEnvelope(2.75)>0);assert.equal(blinkEnvelope(3),0);assert.ok(Math.abs(blinkEnvelope(10.6)-blinkEnvelope(2.8))<1e-10);
+});
+test('blink and normalized controls remain bounded',()=>{for(let i=0;i<3000;i++){let v=blinkEnvelope(i*.017);assert.ok(v>=0&&v<=1);}assert.equal(clamp01(-1),0);assert.equal(clamp01(4),1);});
+
+import {advanceEnvironment,meteorAt,meteorDuration} from '../apps/ione/src/environment.ts';
+test('world clock is independent, stops at zero and bounds long gaps',()=>{
+  assert.equal(advanceEnvironment(3,.08,0),3);
+  assert.equal(advanceEnvironment(3,0,.8),3);
+  assert.ok(Math.abs(advanceEnvironment(3,.05,.8)-3.04)<1e-10);
+  assert.ok(Math.abs(advanceEnvironment(3,15,1)-3.1)<1e-10);
+});
+test('meteor is rare, fades smoothly, and can be disabled or triggered',()=>{
+  assert.equal(meteorAt(0).opacity,0);
+  assert.equal(meteorAt(18).opacity,0);
+  assert.ok(meteorAt(18.65).opacity>.8);
+  assert.equal(meteorAt(18+meteorDuration+.01).opacity,0);
+  assert.ok(meteorAt(91.65).opacity>.8);
+  assert.equal(meteorAt(18.65,false).opacity,0);
+  assert.ok(meteorAt(2.6,true,2).opacity>.8);
+  assert.equal(meteorAt(4,true,2).opacity,0);
+  for(let t=0;t<200;t+=.013){const m=meteorAt(t);assert.ok(m.progress>=0&&m.progress<=1&&m.opacity>=0&&m.opacity<=1);}
+});
+
+import {scenePointer,cursorField,breeze} from '../apps/ione/src/interaction.ts';
+test('cursor maps scaled and offset art coordinates and excludes letterbox',()=>{
+  const r={left:100,top:50,width:908.5,height:433};
+  assert.deepEqual(scenePointer(554.25,266.5,r),{x:908.5,y:433,active:true});
+  assert.equal(scenePointer(10,30,r).active,false);
+  assert.equal(scenePointer(NaN,10,r).active,false);
+  assert.equal(cursorField(0,1,1),1);assert.equal(cursorField(145,1,1),0);
+  assert.equal(cursorField(5,0,1),0);assert.equal(cursorField(5,1,0),0);
+  assert.ok(cursorField(50,1,1)>cursorField(100,1,1));
+});
+test('shared breeze is smooth and bounded',()=>{
+  for(let t=0;t<200;t+=.037){assert.ok(Math.abs(breeze(t))<=1);assert.ok(Math.abs(breeze(t+.01)-breeze(t))<.01);}
+});

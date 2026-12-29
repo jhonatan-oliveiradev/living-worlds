@@ -43,9 +43,9 @@ A gravitational anomaly suspended in an ever-changing universe. Accretion, gravi
 </tr>
 <tr>
 <td align="center"><strong>002</strong></td>
-<td><h3>The Last Observer</h3>
+<td><h3>IONE — The Last Observer</h3>
 <strong>Anime / Sci-fi / Contemplative</strong><br/><br/>
-At the edge of the known universe, an astronomer keeps watch. The observatory lives through subtle character animation, changing light, instruments, and discoveries. A narrative companion to AION.</td>
+At the edge of the known universe, an astronomer keeps watch. The observatory lives through subtle character animation, changing light, instruments, and discoveries. A narrative companion to AION, starring Ione Vesper.<br/><br/><em>In development · living observatory renderer.</em></td>
 </tr>
 <tr>
 <td align="center"><strong>003</strong></td>
@@ -116,7 +116,7 @@ The structure below is a **target architecture**. Directories will be introduced
 living-worlds/
 ├── apps/
 │   ├── aion/
-│   ├── the-last-observer/
+│   ├── ione/
 │   ├── midnight-protocol/
 │   ├── elysia/
 │   └── project-zero/
@@ -144,7 +144,7 @@ living-worlds/
 | 04 | Cinematic direction and performance tuning | Initial implementation |
 | 05 | Wallpaper Engine integration and display testing | Audio and desktop baseline validated |
 | 06 | AION preview, packaging, and release preparation | Workshop submission awaiting moderation |
-| 07 | Original character production and remaining worlds | Planned |
+| 07 | IONE and original character production | In development |
 
 ### Development status
 
@@ -163,6 +163,20 @@ npm run wallpaper:package
 ```
 
 Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. The creator accepted the release candidate on the desktop and submitted it to Steam Workshop. Public subscription installation and physical display/GPU benchmarking remain to be verified. The package command creates a clean, ignored release directory; it does not upload anything.
+
+## Develop IONE locally
+
+```sh
+npm ci
+npm run dev:ione
+npm run check:ione
+npm run build:ione
+npm run preview:ione
+```
+
+Import `apps/ione/dist/index.html` as a **separate** Web wallpaper; do not use the AION sync command on IONE. Add `?preview` in the browser to show controls. The current renderer includes the character rig, independently timed environment, celestial events, cursor starlight, native audio input and shared breeze. Native 4K artwork and Wallpaper Engine desktop validation are pending.
+
+See [IONE development and desktop guide](docs/ione-integration.md).
 
 ## Art & quality principles
 

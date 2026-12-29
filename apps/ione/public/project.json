@@ -1,0 +1,54 @@
+{
+  "title": "IONE \u2014 The Last Observer | Living Worlds",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "motion": {
+        "text": "Character movement",
+        "type": "slider",
+        "value": 60,
+        "min": 0,
+        "max": 100
+      },
+      "starlight": {
+        "text": "Starlight",
+        "type": "slider",
+        "value": 60,
+        "min": 0,
+        "max": 100
+      },
+      "audio": {
+        "text": "Audio response",
+        "type": "bool",
+        "value": true
+      },
+      "rig": {
+        "text": "Experimental character rig",
+        "type": "bool",
+        "value": true
+      },
+      "environment": {
+        "text": "Environment motion",
+        "type": "slider",
+        "value": 80,
+        "min": 0,
+        "max": 100
+      },
+      "events": {
+        "text": "Celestial events",
+        "type": "bool",
+        "value": true
+      },
+      "cursor": {
+        "text": "Cursor starlight",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      }
+    }
+  },
+  "preview": "ione-preview.jpg"
+}

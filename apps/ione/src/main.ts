@@ -1,0 +1,111 @@
+import { FrameClock } from '../../../packages/core/src/frame-clock';
+import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '../../../packages/wallpaper-bridge/src/index';
+import { art, sceneFraming, ease } from './layout';
+import { createRig, type Rig } from './rig';
+import { blinkEnvelope } from './behavior';
+import { advanceEnvironment, meteorAt } from './environment';
+import {scenePointer,cursorField,breeze} from './interaction';
+import './style.css';
+const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
+const stage=el('art'),canvas=el<HTMLCanvasElement>('effects'),ctx=canvas.getContext('2d');
+const panel=el('panel'),status=el<HTMLOutputElement>('status');
+const preview=import.meta.env.DEV||new URLSearchParams(location.search).has('preview');
+panel.hidden=!preview;
+canvas.width=art.width; canvas.height=art.height;
+const clock=new FrameClock();
+let cursorStrength=.65,pointerActivity=0,pointerAt=-Infinity,clientX=0,clientY=0;
+let environment=.8,events=true,worldTime=0,manualMeteor:number|undefined;
+let motion=.6,starlight=.6,audioEnabled=true,test=0,hostPaused=false,localPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rig:Rig|undefined,rigEnabled=true,rigStatus='loading';
+const rigCanvas=el<HTMLCanvasElement>('rig');
+const fallback=()=>{rigCanvas.hidden=true;el('plate').hidden=false;};
+function revealRig(){if(rig&&rigEnabled){rigCanvas.hidden=false;el('plate').hidden=true;}else fallback();}
+rigCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rigStatus='context lost';fallback();});
+rigCanvas.addEventListener('webglcontextrestored',()=>{rig?.dispose();rig=undefined;initRig();});
+async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';clock.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
+let fps=30,t=0,frame=0,scale=1,px=0,py=0,x=0,y=0,audio=0,targetAudio=0,lastPacket=0,packets=0;
+function resize(){const f=sceneFraming(innerWidth,innerHeight);scale=f.scale;el("backdrop").hidden=!f.wide;paintTransform();schedule();}
+function paintTransform(){stage.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px) scale(${scale})`;}
+function schedule(){if(!frame&&!hostPaused&&!document.hidden)frame=requestAnimationFrame(draw);}
+function reset(){cancelAnimationFrame(frame);frame=0;clock.reset();targetAudio=0;audio=0;schedule();}
+const audioBinding=bindWallpaperAudio(samples=>{
+  if(hostPaused||localPaused||document.hidden||!audioEnabled)return;
+  const valid=samples.filter(Number.isFinite);
+  if(!valid.length)return;
+  targetAudio=Math.min(1,Math.sqrt(valid.reduce((s,v)=>s+v*v,0)/valid.length)*3);
+  lastPacket=performance.now();packets++;
+});
+bindWallpaperHost({applyUserProperties(p){
+  const m=numberProperty(p,'motion',0,100); if(m!==undefined)motion=m/100;
+  const c=numberProperty(p,'cursor',0,100);if(c!==undefined)cursorStrength=c/100;
+  const env=numberProperty(p,'environment',0,100);if(env!==undefined)environment=env/100;
+  if(typeof p.events?.value==='boolean')events=p.events.value;
+  const s=numberProperty(p,'starlight',0,100); if(s!==undefined)starlight=s/100;
+  if(typeof p.audio?.value==='boolean')audioEnabled=p.audio.value;
+  if(typeof p.rig?.value==='boolean'){rigEnabled=p.rig.value;el<HTMLInputElement>('rig-toggle').checked=rigEnabled;if(!rigEnabled)fallback();}
+  schedule();
+},applyGeneralProperties(p){fps=numberProperty(p,'fps',1,60)??fps;clock.reset();},setPaused(p){if(hostPaused!==p){hostPaused=p;pointerActivity=0;pointerAt=-Infinity;reset();}}});
+const onPointer=(e:MouseEvent)=>{if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return;clientX=e.clientX;clientY=e.clientY;pointerAt=performance.now();px=(e.clientX/innerWidth-.5)*2;py=(e.clientY/innerHeight-.5)*2;};
+addEventListener('pointermove',onPointer);addEventListener('mousemove',onPointer);
+addEventListener('blur',()=>{px=py=0;pointerAt=-Infinity;clock.reset();});addEventListener('resize',resize);
+document.addEventListener('visibilitychange',reset);
+function range(id:string,fn:(v:number)=>void){el<HTMLInputElement>(id).addEventListener('input',e=>{fn(Number((e.target as HTMLInputElement).value)/100);schedule();});}
+el<HTMLInputElement>('rig-toggle').addEventListener('change',e=>{rigEnabled=(e.target as HTMLInputElement).checked;if(!rigEnabled)fallback();schedule();});
+range('cursor',v=>cursorStrength=v);
+range('environment',v=>environment=v);
+el<HTMLInputElement>('events').addEventListener('change',e=>{events=(e.target as HTMLInputElement).checked;schedule();});
+el<HTMLButtonElement>('meteor').addEventListener('click',()=>{manualMeteor=worldTime;schedule();});
+range('motion',v=>motion=v);range('starlight',v=>starlight=v);range('test',v=>test=v);
+el<HTMLInputElement>('audio').addEventListener('change',e=>audioEnabled=(e.target as HTMLInputElement).checked);
+el<HTMLButtonElement>('pause').addEventListener('click',()=>{localPaused=!localPaused;el('pause').textContent=localPaused?'Play':'Pause';reset();});
+const random=(i:number)=>{const a=Math.sin(i*127.1+311.7)*43758.5453;return a-Math.floor(a)};
+const sky=Array.from({length:50},(_,i)=>({x:45+random(i+1)*1710,y:12+random(i+71)*360,phase:random(i+170)*6.28}));
+const hem=Array.from({length:26},(_,i)=>({x:880+random(i+201)*480,y:660+random(i+271)*155,phase:random(i+370)*6.28}));
+// Hand-placed art-space points; only the glints in known visible tights regions.
+const tights=[[1137,455],[1152,478],[1140,520],[1120,555],[1090,585],[1080,615],[1053,650],[1037,673],[1174,495],[1163,530],[1145,565],[1133,600],[1115,637],[1091,677]];
+function glow(cx:number,cy:number,r:number,a:number,color:string){if(!ctx||a<=0)return;const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,`rgba(${color},${a})`);g.addColorStop(1,`rgba(${color},0)`);ctx.fillStyle=g;ctx.fillRect(cx-r,cy-r,r*2,r*2);}
+function draw(now:number){
+  frame=0;if(hostPaused||document.hidden)return;
+  const f=clock.tick(now,fps);if(!f){schedule();return;}
+  const dt=localPaused?0:f.dt;t+=dt;worldTime=advanceEnvironment(worldTime,dt,environment);
+  const meteor=meteorAt(worldTime,events,manualMeteor);
+  pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
+  const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect());
+  const wind=breeze(worldTime)*environment;
+  if(now-lastPacket>500)targetAudio=0;
+  audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
+  x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:blinkEnvelope(t),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind});revealRig();}
+  if(ctx){
+    ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
+    // Atmospheric particles are an overlay, not a cloth rig or physical simulation.
+    if(!rigEnabled||rigStatus!=='ready')for(const s of sky){const v=Math.pow(.5+.5*Math.sin(worldTime*.45+s.phase),6);glow(s.x,s.y,3+v*2,.45*v*starlight*environment,'203,192,255');}
+    if(!rigEnabled||rigStatus!=='ready')for(const p of hem){const v=Math.pow(.5+.5*Math.sin(t*.75+p.phase),5);glow(p.x+Math.sin(t*.22+p.phase)*5*motion,p.y+Math.cos(t*.3+p.phase)*4*motion,4+v*4,(.45+.35*audio)*v*starlight,'218,160,255');}
+    if(!rigEnabled||rigStatus!=='ready')for(let i=0;i<tights.length;i++){const [a,b]=tights[i];const v=Math.pow(.5+.5*Math.sin(t*1.15+i*1.7),12);glow(a,b,4+2*audio,v*(.5+.4*audio)*starlight,'255,220,158');}
+    glow(1586,624,85,(.07+.055*Math.sin(worldTime*.8)+audio*.17)*starlight*environment,'234,167,255');
+    glow(1708,533,105,(.04+.025*Math.sin(worldTime*2.2)+audio*.08)*starlight*environment,'255,185,105');
+    // Sparse foreground motes drift through the room, not pinned to the sky painting.
+    for(let i=0;i<19;i++){const phase=random(i+601)*6.28;
+      const a=110+random(i+500)*530+Math.sin(worldTime*.18+phase)*18+wind*9;
+      const b=470+random(i+550)*280+Math.cos(worldTime*.12+phase)*14;
+      const v=Math.pow(.5+.5*Math.sin(worldTime*.37+phase),3);
+      const field=pointer.active?cursorField(Math.hypot(a-pointer.x,b-pointer.y),cursorStrength,pointerActivity):0;
+      glow(a+(pointer.x-a)*field*.16,b+(pointer.y-b)*field*.16,2+v*2+field*3,(.45*v+field*.55)*environment*starlight,'255,215,164');
+    }
+    // A small bounded constellation follows the cursor in scene coordinates, not CSS pixels.
+    if(pointer.active&&pointerActivity>.002&&cursorStrength>0&&environment>0){
+      for(let i=0;i<9;i++){
+        const phase=worldTime*.45+i*2.399;
+        const radius=22+random(i+990)*78;
+        const fade=cursorStrength*pointerActivity*environment*starlight*(.13+.25*random(i+900));
+        glow(pointer.x+Math.cos(phase)*radius,pointer.y+Math.sin(phase)*radius*.65,2+random(i+900)*2,fade,'214,185,255');
+      }
+    }
+    ctx.globalCompositeOperation='source-over';
+  }
+  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
+  if(!localPaused)schedule();
+}
+el('pause').textContent=localPaused?'Play':'Pause';
+resize();
+initRig();

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>IONE — The Last Observer</title></head>
+<body>
+<main id="scene" aria-label="Ione Vesper in the observatory">
+  <img id="backdrop" src="./art/observatory-concept.webp" alt="" hidden draggable="false"><div id="art"><img id="plate" src="./art/observatory-concept.webp" alt="" draggable="false"><canvas id="rig" hidden aria-hidden="true"></canvas><canvas id="effects" aria-hidden="true"></canvas></div>
+</main>
+<aside id="panel" hidden>
+<strong>IONE · Living Observatory 04</strong>
+<label>Experimental rig <input id="rig-toggle" type="checkbox" checked></label>
+<label>Character movement <input id="motion" type="range" min="0" max="100" value="60"></label>
+<label>Environment motion <input id="environment" type="range" min="0" max="100" value="80"></label>
+<label>Cursor starlight <input id="cursor" type="range" min="0" max="100" value="65"></label>
+<label>Celestial events <input id="events" type="checkbox" checked></label>
+<label>Starlight <input id="starlight" type="range" min="0" max="100" value="60"></label>
+<label>Audio response <input id="audio" type="checkbox" checked></label>
+<label>Audio test <input id="test" type="range" min="0" max="100" value="0"></label>
+<button id="meteor">Test shooting star</button>
+<button id="pause">Pause</button><output id="status"></output>
+</aside>
+<script type="module" src="/src/main.ts"></script>
+</body></html>
