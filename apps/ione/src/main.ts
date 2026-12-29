@@ -5,6 +5,7 @@ import { createRig, type Rig } from './rig';
 import { attentionAt, pageTurnAt, companionPoseAt, livingCharacterAt } from './behavior';
 import { advanceEnvironment, meteorAt, cosmicAt, cosmicKinds, type CosmicTrigger, type CosmicKind } from './environment';
 import {scenePointer,cursorField,breeze} from './interaction';
+import {cinemaAt,cinematicDefault} from './cinema';
 import './style.css';
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const stage=el('art'),canvas=el<HTMLCanvasElement>('effects'),ctx=canvas.getContext('2d');
@@ -14,6 +15,7 @@ panel.hidden=!preview;
 canvas.width=art.width; canvas.height=art.height;
 const clock=new FrameClock();
 let cursorStrength=.65,pointerActivity=0,pointerAt=-Infinity,clientX=0,clientY=0;
+let cinematic=cinematicDefault;
 let nebulaRadiance=.85,skyRadiance=.85,companion=true;
 let pageTurnsEnabled=true,cosmicEnabled=true;
 let manualCosmic:CosmicTrigger|undefined;
@@ -42,6 +44,7 @@ const audioBinding=bindWallpaperAudio(samples=>{
 bindWallpaperHost({applyUserProperties(p){
   const m=numberProperty(p,'motion',0,100); if(m!==undefined)motion=m/100;
   const c=numberProperty(p,'cursor',0,100);if(c!==undefined)cursorStrength=c/100;
+  const cinemaValue=numberProperty(p,'cinematic',0,100);if(cinemaValue!==undefined){cinematic=cinemaValue/100;el<HTMLInputElement>('cinematic').value=String(cinemaValue);}
   const nebula=numberProperty(p,'nebulaRadiance',0,100);if(nebula!==undefined)nebulaRadiance=nebula/100;
   const skyRadianceValue=numberProperty(p,'skyRadiance',0,100);if(skyRadianceValue!==undefined)skyRadiance=skyRadianceValue/100;
   if(typeof p.attention?.value==='boolean')attentionEnabled=p.attention.value;
@@ -62,6 +65,7 @@ document.addEventListener('visibilitychange',reset);
 function range(id:string,fn:(v:number)=>void){el<HTMLInputElement>(id).addEventListener('input',e=>{fn(Number((e.target as HTMLInputElement).value)/100);schedule();});}
 el<HTMLInputElement>('rig-toggle').addEventListener('change',e=>{rigEnabled=(e.target as HTMLInputElement).checked;if(!rigEnabled)fallback();schedule();});
 range('cursor',v=>cursorStrength=v);
+range('cinematic',v=>cinematic=v);
 range('environment',v=>environment=v);
 range('nebula-radiance',v=>nebulaRadiance=v);
 range('sky-radiance',v=>skyRadiance=v);
@@ -97,6 +101,7 @@ function draw(now:number){
   const attention=attentionAt(t,attentionEnabled&&motion>0,manualReading,celestialStart);
   const page=pageTurnAt(t,pageTurnsEnabled&&attentionEnabled&&motion>0,manualReading,celestialStart);
   const catPose=companionPoseAt(worldTime,environment,companion);
+  const cinema=cinemaAt(worldTime,environment,cosmos.code,cosmos.opacity,meteor.opacity);
   const living=livingCharacterAt(t,worldTime,motion,environment,attention,companion,attentionEnabled,Math.max(cosmos.opacity,meteor.opacity*.45));
   pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
   const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect());
@@ -104,15 +109,16 @@ function draw(now:number){
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
   x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
-  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,cinematic,cinema,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
   if(ctx){
     ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.
     if(!rigEnabled||rigStatus!=='ready')for(const s of sky){const v=Math.pow(.5+.5*Math.sin(worldTime*.45+s.phase),6);glow(s.x,s.y,3+v*2,.45*v*starlight*environment,'203,192,255');}
     if(!rigEnabled||rigStatus!=='ready')for(const p of hem){const v=Math.pow(.5+.5*Math.sin(t*.75+p.phase),5);glow(p.x+Math.sin(t*.22+p.phase)*5*motion,p.y+Math.cos(t*.3+p.phase)*4*motion,4+v*4,(.45+.35*audio)*v*starlight,'218,160,255');}
     if(!rigEnabled||rigStatus!=='ready')for(let i=0;i<tights.length;i++){const [a,b]=tights[i];const v=Math.pow(.5+.5*Math.sin(t*1.15+i*1.7),12);glow(a,b,4+2*audio,v*(.5+.4*audio)*starlight,'255,220,158');}
-    glow(1586,624,85,(.07+.055*Math.sin(worldTime*.8)+audio*.17)*starlight*environment,'234,167,255');
-    glow(1708,533,105,(.04+.025*Math.sin(worldTime*2.2)+audio*.08)*starlight*environment,'255,185,105');
+    const polish=rigEnabled&&rigStatus==='ready'?cinematic:0;
+    glow(1586,624,85,(.07+.055*Math.sin(worldTime*.8)+audio*.17)*starlight*environment*(1-.45*polish),'234,167,255');
+    glow(1708,533,105,(.04+.025*Math.sin(worldTime*2.2)+audio*.08)*starlight*environment*(1-.45*polish),'255,185,105');
     // Sparse foreground motes drift through the room, not pinned to the sky painting.
     for(let i=0;i<19;i++){const phase=random(i+601)*6.28;
       const a=110+random(i+500)*530+Math.sin(worldTime*.18+phase)*18+wind*9;
@@ -120,6 +126,15 @@ function draw(now:number){
       const v=Math.pow(.5+.5*Math.sin(worldTime*.37+phase),3);
       const field=pointer.active?cursorField(Math.hypot(a-pointer.x,b-pointer.y),cursorStrength,pointerActivity):0;
       glow(a+(pointer.x-a)*field*.16,b+(pointer.y-b)*field*.16,2+v*2+field*3,(.45*v+field*.55)*environment*starlight,'255,215,164');
+    }
+    // A handful of nearby dust motes catch the lantern. No extra canvas or
+    // animation loop; their drift is subordinate to the existing room motes.
+    if(polish>0)for(let i=0;i<8;i++){
+      const phase=random(i+2010)*6.283;
+      const a=1570+random(i+2040)*225+Math.sin(worldTime*.20+phase)*11;
+      const b=470+random(i+2080)*265+Math.sin(worldTime*.14+phase)*15;
+      const fade=Math.pow(.5+.5*Math.sin(worldTime*.44+phase),4);
+      glow(a,b,2.5+random(i+2100)*2,fade*polish*environment*starlight*.22,'255,200,136');
     }
     // A small bounded constellation follows the cursor in scene coordinates, not CSS pixels.
     if(pointer.active&&pointerActivity>.002&&cursorStrength>0&&environment>0){
@@ -133,7 +148,7 @@ function draw(now:number){
     ctx.globalCompositeOperation='source-over';
   }
   if(preview)el<HTMLButtonElement>('reading').disabled=!attentionEnabled||motion<=0||localPaused||attention.mode!=='observing';
-  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'}\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
+  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'} · Cinema: ${Math.round(cinematic*100)}%\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
   if(!localPaused)schedule();
 }
 el('pause').textContent=localPaused?'Play':'Pause';

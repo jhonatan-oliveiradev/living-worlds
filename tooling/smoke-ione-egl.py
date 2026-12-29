@@ -74,9 +74,9 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
 # Render matched baseline and independently disabled controls at the exact same clocks.
-def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.,cosmic=0.,cosmic_progress=0.,cosmic_opacity=0.,breath=0.,notice=0.,light=0.):
+def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.,cosmic=0.,cosmic_progress=0.,cosmic_opacity=0.,breath=0.,notice=0.,light=0.,cinema=0.,cue=(.4,.32,.92),event=0.,lantern=.52):
  u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
- u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail);u1('uCosmicKind',cosmic);u1('uCosmicProgress',cosmic_progress);u1('uCosmicOpacity',cosmic_opacity);u1('uBreath',breath);u1('uCompanionAttention',notice);u1('uCharacterLight',light)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail);u1('uCosmicKind',cosmic);u1('uCosmicProgress',cosmic_progress);u1('uCosmicOpacity',cosmic_opacity);u1('uBreath',breath);u1('uCompanionAttention',notice);u1('uCharacterLight',light);u1('uCinematic',cinema);u1('uCinemaEvent',event);u1('uCinemaLantern',lantern);gl('glUniform3f',None,[I,F,F,F])(loc('uCinemaColor'),*cue)
  gl('glDrawArrays',None,[U,I,I])(4,0,3)
  data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
  assert gl('glGetError',U,[])()==0
@@ -98,8 +98,15 @@ living_rest=render_controls(.85,.85,1.)
 living_breath=render_controls(.85,.85,1.,breath=1.)
 living_notice=render_controls(.85,.85,1.,notice=1.)
 living_light=render_controls(.85,.85,1.,light=.8)
+cinema_rest=render_controls(.85,.85,1.,1.,cinema=.65)
+cinema_aurora=render_controls(.85,.85,1.,1.,cinema=.65,cue=(.2,.83,.66),event=.8,cosmic=2.,cosmic_progress=.5,cosmic_opacity=1.)
+cinema_aion=render_controls(.85,.85,1.,1.,cinema=.65,cue=(1.,.17,.30),event=.8,cosmic=4.,cosmic_progress=.5,cosmic_opacity=1.)
+cinema_zero=render_controls(.85,.85,1.,1.,cinema=0.,cue=(1.,.17,.30),event=.8,lantern=.9)
+cinema_max=render_controls(.85,.85,1.,1.,cinema=1.,cue=(1.,.17,.30),event=1.,lantern=.74,cosmic=4.,cosmic_progress=.5,cosmic_opacity=1.)
+cinema_mint=render_controls(.85,.85,1.,1.,cinema=.65,cue=(.2,.83,.66),event=.8)
+cinema_crimson=render_controls(.85,.85,1.,1.,cinema=.65,cue=(1.,.17,.30),event=.8)
 if len(sys.argv)>1:
- for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages+cosmic+head_poses:
+ for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail),('cinema-rest',cinema_rest),('cinema-aurora',cinema_aurora),('cinema-aion',cinema_aion),('cinema-maximum',cinema_max)]+pages+cosmic+head_poses:
   Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
@@ -173,4 +180,19 @@ assert changed(living_rest,living_light,(1285,115,1535,290))>100,'reflected ligh
 # Restrict to visible skin below the moving jaw, above the garment.
 for name,data in head_poses:
  assert changed(head['head-0000-000'],data,(1374,300,1390,304))==0,(name,'fixed cervical base')
-print('GLES3: forty-one frames rendered; anchored cervical base, isolated breathing, companion glance and reflected light; prior regression checks; no GL errors.')
+print('GLES3: cervical base, isolated breathing, companion glance and prior regression checks passed.')
+
+# Off is exact, even if other cinematic uniforms contain active cues.
+assert cinema_zero==reading,'zero cinematic lighting must preserve the prior render'
+for name,rect in [('floor',(350,700,800,775)),('face',(1320,160,1440,280)),('cat',(850,780,955,830)),('dress bounce',(1030,776,1250,845))]:
+ n=changed(cinema_rest,reading,rect)
+ print('cinema',name,n,'changed pixels')
+ assert n>50,(name,n)
+# Equal-intensity cue colours must differ on the floor and character rim,
+# independent of their sky animations.
+assert changed(cinema_mint,cinema_crimson,(350,700,800,775))>100
+assert changed(cinema_mint,cinema_crimson,(1320,160,1440,280))>100
+# Keep changes gentle, under 15/255 average per channel even at full intensity.
+assert mean_delta(cinema_max,dict(cosmic)['aion'],(1280,115,1540,305))<15
+assert mean_delta(cinema_rest,reading,(0,0,w,h))<8
+print('GLES3: forty-eight total frames; cinematic zero identity, local colour transfer, floor and subject lighting, highlight restraint.')

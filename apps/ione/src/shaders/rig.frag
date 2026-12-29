@@ -33,6 +33,10 @@ uniform float uCosmicOpacity;
 uniform float uBreath;
 uniform float uCompanionAttention;
 uniform float uCharacterLight;
+uniform float uCinematic;
+uniform vec3 uCinemaColor;
+uniform float uCinemaEvent;
+uniform float uCinemaLantern;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -198,7 +202,7 @@ vec3 environment(vec2 p,vec3 bg){
   // Aurora light is visible in the polished floor, not painted over Ione.
   if(uCosmicKind>1.5&&uCosmicKind<2.5&&uCosmicOpacity>0.){
     float reflected=region(p,vec2(620.,742.),vec2(520.,75.));
-    bg+=vec3(.045,.037,.085)*reflected*uCosmicOpacity*strength;
+    bg+=mix(vec3(.045,.037,.085),uCinemaColor*.10,uCinematic)*reflected*uCosmicOpacity*strength;
   }
   // Highlights continue to travel on the now-swaying armillary.
   float arm=region(p,vec2(1119.,91.),vec2(139.,101.));
@@ -217,11 +221,63 @@ vec3 environment(vec2 p,vec3 bg){
   }
   // Lantern glass and the pool of reflected warm light breathe at different frequencies.
   float flame=region(p,vec2(1699.,551.),vec2(37.,65.));
-  float flicker=.5+.24*sin(t*3.1)+.15*sin(t*5.3+1.7)+.11*sin(t*8.1);
+  float flicker=mix(.5+.24*sin(t*3.1)+.15*sin(t*5.3+1.7)+.11*sin(t*8.1),uCinemaLantern,uCinematic);
   bg+=vec3(.28,.14,.04)*flame*warmMask(bg)*flicker*strength*uStarlight;
   float reflection=region(p,vec2(1550.,767.),vec2(178.,38.));
   bg+=vec3(.065,.028,.008)*reflection*flicker*strength*uStarlight;
   return bg;
+}
+// Direction of photography: local, source-coloured bounce and restrained
+// highlight roll-off. All light is applied before the appropriate alpha
+// composite, so the background never washes across the character silhouette.
+vec3 softLight(vec3 c,vec3 light){
+  // Keep cel-shaded ink and painted shadows legible, with highlight headroom.
+  float value=max(c.r,max(c.g,c.b));
+  float inkGate=smoothstep(.055,.31,value);
+  return c+max(vec3(0.),1.-c)*light*inkGate;
+}
+vec3 cinemaPlate(vec2 p,vec3 bg){
+  if(uCinematic<=0.)return bg;
+  float strength=uCinematic;
+  float luma=dot(bg,vec3(.2126,.7152,.0722));
+  // Broad, gently darkened perimeter instead of a heavy photographic vignette.
+  vec2 n=(p/uSize-.5)*vec2(1.0,.80);
+  float edge=smoothstep(.33,.64,length(n));
+  bg*=1.-edge*.085*strength;
+  // An atmospheric diagonal from the upper dome: soft, confined to the
+  // empty room and glazed panes, behind Ione, not a hard spotlight.
+  float ray=exp(-pow((p.x-(360.+.75*p.y))/270.,2.));
+  float air=smoothstep(210.,360.,p.y)*(1.-smoothstep(575.,690.,p.y));
+  float haze=ray*air*(.66+.34*sin(uWorldTime*.13))*uEnvironment;
+  bg=softLight(bg,vec3(.075,.068,.14)*haze*strength*uStarlight);
+  // Elliptical pools lie in the floor plane, separate from the inked furniture.
+  float floorMask=smoothstep(651.,705.,p.y);
+  float dress=region(p,vec2(1230.,798.),vec2(310.,83.));
+  float lamp=region(p,vec2(1630.,760.),vec2(220.,64.));
+  float sky=region(p,vec2(670.,736.),vec2(600.,74.));
+  float polish=smoothstep(.055,.36,luma);
+  vec3 bounce=vec3(.17,.052,.29)*dress*uNebulaRadiance*(.76+.24*uAudio)
+    +vec3(.24,.13,.04)*lamp*uCinemaLantern
+    +uCinemaColor*sky*uCinemaEvent*.28;
+  bg=softLight(bg,bounce*floorMask*polish*strength);
+  // The glass globe and surrounding brass share the lantern's amber glints.
+  float brass=region(p,vec2(1620.,580.),vec2(155.,150.))*warmMask(bg);
+  bg=softLight(bg,vec3(.17,.09,.025)*brass*uCinemaLantern*strength);
+  return bg;
+}
+vec3 cinemaSubject(vec2 p,vec3 c){
+  if(uCinematic<=0.)return c;
+  // Blue-violet skylight from above left, amber lantern from below right.
+  // Local diffuse masks follow the painted light-facing sections; no UV warp.
+  float rim=region(p,vec2(1340.,189.),vec2(155.,142.))
+    +.58*region(p,vec2(1451.,336.),vec2(115.,147.));
+  float warm=region(p,vec2(1510.,426.),vec2(155.,226.));
+  float lower=region(p,vec2(1271.,715.),vec2(202.,137.));
+  vec3 skyTint=mix(vec3(.11,.09,.22),uCinemaColor*.30,uCinemaEvent);
+  vec3 lighting=skyTint*clamp(rim,0.,1.)*uStarlight
+    +vec3(.19,.085,.024)*warm*uCinemaLantern
+    +vec3(.095,.038,.14)*lower*uNebulaRadiance*(.76+.24*uAudio);
+  return softLight(c,lighting*uCinematic);
 }
 // Landmark mesh authored on the two approved head cels (art-space crop
 // origin 1230,60). XY is observation, ZW is reading. Triangulate the
@@ -460,7 +516,7 @@ vec4 turningLeaf(vec2 p,vec3 under){
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
   vec2 sceneUv=p/uSize;
-  vec3 bg=environment(p,texture(uPlate,sceneUv).rgb);
+  vec3 bg=cinemaPlate(p,environment(p,texture(uPlate,sceneUv).rgb));
   vec2 uv=(p-uPlacement.xy)/uPlacement.zw;
   vec2 q=uv;
   // Breathing is confined to the upper garment, below the cervical anchor.
@@ -550,7 +606,7 @@ void main(){
     +.48*region(p,vec2(1430.,365.),vec2(115.,66.));
   float highlight=smoothstep(.27,.72,max(ink.r,max(ink.g,ink.b)));
   float light=clamp(lightPatch,0.,1.)*highlight*uCharacterLight;
-  ink.rgb+=vec3(.09,.046,.12)*light;
+  ink.rgb+=mix(vec3(.09,.046,.12),uCinemaColor*.13,uCinematic*uCinemaEvent)*light;
   // Two moving fields, restricted to violet cloth below the waist and away from skin.
   // Preserve painted folds while bringing out the gold-white star filaments.
   float violet=smoothstep(.02,.15,ink.b-ink.g)*smoothstep(.035,.16,ink.b-ink.r)*smoothstep(.2,.48,ink.b);
@@ -570,6 +626,7 @@ void main(){
   float gold=smoothstep(.025,.13,ink.r-ink.b)*smoothstep(.73,.94,ink.r)*smoothstep(.60,.83,ink.g);
   float twinkle=pow(.5+.5*sin(uTime*1.45+hash(floor(q*110.))*6.283),4.);
   ink.rgb+=vec3(.35,.23,.08)*gold*legs*twinkle*(.65+.35*uAudio)*uStarlight;
+  ink.rgb=cinemaSubject(p,ink.rgb);
   // Feet stay in place; subtle broad contact shadow on floor, behind the sprite.
   float shadow=region(p,vec2(1050.,816.),vec2(225.,26.));
   bg*=1.-.16*shadow;
@@ -613,6 +670,10 @@ void main(){
     result*=1.-catShadow*.22;
     if(all(greaterThanEqual(catUV,vec2(0.)))&&all(lessThanEqual(catUV,vec2(1.)))){
       vec4 cat=texture(uCat,catUV);
+      if(uCinematic>0.){
+        vec3 tint=vec3(.13,.055,.23)*uNebulaRadiance+uCinemaColor*uCinemaEvent*.10;
+        cat.rgb=softLight(cat.rgb,tint*uCinematic);
+      }
       result=mix(result,cat.rgb,cat.a);
     }
   }

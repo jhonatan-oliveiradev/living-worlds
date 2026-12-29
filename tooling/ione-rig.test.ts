@@ -189,3 +189,22 @@ test('living character has bounded breath, soft blink and companion-aware attent
     assert.ok(Math.abs(p.companionAttention-n.companionAttention)<.01);
   }
 });
+
+import {cinemaAt,cinematicDefault} from '../apps/ione/src/cinema.ts';
+test('cinema cues give celestial events distinct bounded colours and smooth lantern light',()=>{
+  const idle=cinemaAt(0,1,0,0,0);
+  assert.equal(idle.event,0);
+  const aurora=cinemaAt(0,1,2,1,0),aion=cinemaAt(0,1,4,1,0);
+  assert.ok(aurora.color[1]>aurora.color[0]);assert.ok(aion.color[0]>aion.color[1]);
+  assert.equal(aurora.event,1);assert.equal(cinemaAt(5,0,2,1,1).event,0);
+  assert.deepEqual(cinemaAt(5,0,0,0,0),cinemaAt(50,0,0,0,0));
+  for(let t=0;t<100;t+=.03){
+    const c=cinemaAt(t,.8,2,Math.sin(t)**2,.2),n=cinemaAt(t+.001,.8,2,Math.sin(t)**2,.2);
+    assert.ok(c.lantern>=0&&c.lantern<=1&&c.event>=0&&c.event<=1);
+    assert.ok(c.color.every(v=>v>=0&&v<=1));
+    assert.ok(Math.abs(c.lantern-n.lantern)<.002);
+  }
+  assert.equal(cinemaAt(NaN,NaN,99,NaN,NaN).event,0);
+  const project=JSON.parse(readFileSync(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
+  assert.deepEqual(project.general.properties.cinematic,{text:'Cinematic lighting',type:'slider',value:cinematicDefault*100,min:0,max:100});
+});

@@ -77,6 +77,13 @@
         "type": "bool",
         "value": true
       },
+      "cinematic": {
+        "text": "Cinematic lighting",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      },
       "cosmicEvents": {
         "text": "Rare cosmic events",
         "type": "bool",

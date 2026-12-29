@@ -1,0 +1,68 @@
+"""Optional production Chromium smoke check (Playwright + Pillow + Chromium).
+Run after npm run build:ione; serves only the local build on loopback.
+"""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from io import BytesIO
+import os
+import shutil
+from PIL import Image, ImageChops
+from playwright.sync_api import sync_playwright
+
+root=Path(__file__).resolve().parents[1]/'apps/ione/dist'
+assert (root/'index.html').is_file(), 'Build IONE first'
+class LocalBuildHandler(SimpleHTTPRequestHandler):
+ def do_GET(self):
+  if self.path=='/favicon.ico':
+   self.send_response(204)
+   self.end_headers()
+   return
+  super().do_GET()
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(LocalBuildHandler,directory=root))
+thread=Thread(target=server.serve_forever,daemon=True)
+thread.start()
+entry=f'http://127.0.0.1:{server.server_port}/'
+try:
+ with sync_playwright() as p:
+  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium'),
+      args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+  page=browser.new_page(viewport={'width':1280,'height':720},reduced_motion='reduce')
+  errors=[]
+  page.on('pageerror',lambda e:errors.append(str(e)))
+  page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+  page.goto(entry)
+  page.wait_for_selector('#rig:visible',timeout=45000)
+  assert page.locator('#panel').is_hidden()
+  page.goto(entry+'?preview')
+  page.wait_for_selector('#rig:visible',timeout=45000)
+  assert page.locator('#panel').is_visible()
+  assert page.locator('#cinematic').input_value()=='65'
+  def set_light(value):
+   page.evaluate('(v)=>wallpaperPropertyListener.applyUserProperties({cinematic:{value:v}})',value)
+   page.wait_for_function('(v)=>document.querySelector("#status").value.includes("Cinema: "+v+"%")',arg=value)
+   assert page.locator('#cinematic').input_value()==str(value)
+  set_light(0)
+  before=page.screenshot()
+  set_light(100)
+  after=page.screenshot()
+  def crop(data):
+   return Image.open(BytesIO(data)).convert('RGB').crop((450,25,1270,710))
+  assert ImageChops.difference(crop(before),crop(after)).getbbox(), 'lighting must alter actual visible pixels'
+  set_light(0)
+  assert not ImageChops.difference(crop(before),crop(page.screenshot())).getbbox(), 'zero restores the paused render'
+  page.locator('#cinematic').evaluate("(el)=>{el.value=65;el.dispatchEvent(new Event('input'))}")
+  page.wait_for_function('document.querySelector("#status").value.includes("Cinema: 65%")')
+  page.set_viewport_size({'width':3440,'height':1440})
+  assert page.locator('#rig').is_visible()
+  page.evaluate('wallpaperPropertyListener.applyUserProperties({rig:{value:false}})')
+  assert page.locator('#plate').is_visible()
+  page.evaluate('wallpaperPropertyListener.applyUserProperties({rig:{value:true}})')
+  page.wait_for_selector('#rig:visible',timeout=45000)
+  assert not errors, errors
+  browser.close()
+  print('Chromium: production render, hidden panel, cinematic slider and host roundtrip, zero identity, resize and fallback passed.')
+finally:
+ server.shutdown()
+ server.server_close()
