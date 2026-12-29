@@ -15,19 +15,40 @@ export function spectrum(samples: unknown): Bands {
   };
   return [band(0, 8), band(8, 32), band(32, 64)];
 }
+/** Low-level capture is common. A shared slow reference preserves relative band energy
+ * while avoiding division by silence or over-amplifying the noise floor. */
 export class AudioEnvelope {
   private target: Bands = silence();
   private current: Bands = silence();
   private received = -Infinity;
-  push(samples: unknown, now: number) { this.target = spectrum(samples).map(value => Math.sqrt(value)) as Bands; this.received = now; }
-  reset() { this.target = silence(); this.current = silence(); this.received = -Infinity; }
+  private reference = .035;
+  private baseline = 0;
+  private transient = 0;
+  raw: Bands = silence();
+  get pulse() { return this.transient; }
+  push(samples: unknown, now: number) {
+    this.raw = spectrum(samples);
+    const elapsed = Math.max(0, Math.min(8, (now - this.received) / 1000));
+    this.reference = Math.max(.035, ...this.raw, this.reference * Math.exp(-elapsed / 6));
+    this.target = this.raw.map(value => Math.pow(Math.min(1, Math.max(0, value - .0015) / this.reference), .60)) as Bands;
+    this.received = now;
+  }
+  reset() {
+    this.target = silence(); this.current = silence(); this.raw = silence();
+    this.received = -Infinity; this.reference = .035; this.baseline = this.transient = 0;
+  }
   update(now: number, dt: number, enabled: boolean): Bands {
     if (!enabled) { this.reset(); return this.current; }
-    const target = now - this.received > 350 ? silence() : this.target;
+    const stale = now - this.received > 350;
+    if (stale) this.raw = silence();
+    const target = stale ? silence() : this.target;
     for (let i = 0; i < 3; i++) {
-      const tau = target[i] > this.current[i] ? .14 : .65;
+      const tau = target[i] > this.current[i] ? .075 : .28;
       this.current[i] += (target[i] - this.current[i]) * (1 - Math.exp(-Math.max(0, dt) / tau));
     }
+    this.baseline += (this.current[0] - this.baseline) * (1 - Math.exp(-Math.max(0, dt) / .65));
+    const attack = Math.min(1, Math.max(0, (this.current[0] - this.baseline) * 2.4));
+    this.transient += (attack - this.transient) * (1 - Math.exp(-Math.max(0, dt) / (attack > this.transient ? .05 : .20)));
     return this.current;
   }
 }

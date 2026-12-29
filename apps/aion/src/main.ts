@@ -39,7 +39,7 @@ let baseRadius = 1;
 const U = {
   grain: { value: null as T.DataTexture | null }, rays: { value: null as T.DataTexture | null },
   size: { value: new T.Vector2() }, center: { value: new T.Vector2() }, mouse: { value: shaderMouse }, velocity: { value: velocity },
-  audioBands: { value: new T.Vector3() }, exposure: { value: 1 }, cursorField: { value: 0 }, cursorPoint: { value: mouse },
+  audioBands: { value: new T.Vector3() }, audioPulse: { value: 0 }, exposure: { value: 1 }, cursorField: { value: 0 }, cursorPoint: { value: mouse },
   radius: { value: 1 }, time: { value: 0 }, infall: { value: 0 }, heat: { value: 0 }, emission: { value: 1 },
   tilt: { value: .16 }, labMode: { value: 1 }, gravity: { value: 1 },
   roll: { value: 0 }, background: { value: .65 }, intensity: { value: 1 },
@@ -100,7 +100,9 @@ function updateDiagnostics() {
     'Local: ' + (localPaused ? 'paused' : 'running') + ' · Cursor: ' + settings.cursor + '%' + '\n' +
     'Audio: ' + (audioBinding.available ? (settings.audio ? 'enabled' : 'off') : 'host unavailable') +
     ' · packets: ' + audioCallbacks + '\n' +
-    'Bands: ' + U.audioBands.value.toArray().map(v => Math.round(v * 100)).join(' / ') + '\n' +
+    'Bands: ' + U.audioBands.value.toArray().map(v => Math.round(v * 100)).join(' / ') + ' · pulse: ' + Math.round(U.audioPulse.value * 100) + '\n' +
+    'Raw RMS ×1000: ' + audio.raw.map(v => Math.round(v * 1000)).join(' / ') + '\n' +
+    'Cursor field: ' + Math.round(U.cursorField.value * 100) + '%' + '\n' +
     'Render: ' + canvas.width + ' × ' + canvas.height + ' · ' + settings.quality +
     (settings.quality === 'adaptive' ? ' ' + (adaptive.level + 1) + '/4' : '');
 }
@@ -130,13 +132,19 @@ function draw(now: number) {
   const parallax = cursorOffset(mouse.x, mouse.y, settings.cursor);
   shaderMouse.copy(mouse).multiplyScalar(settings.cursor / 100);
   U.center.value.set(baseCenter.x + (pose.x + parallax.x) * U.size.value.y, baseCenter.y + (pose.y + parallax.y) * U.size.value.y);
-  U.radius.value = baseRadius * pose.zoom;
+
   U.roll.value = pose.roll;
-  if (!localPaused) U.audioBands.value.fromArray(audio.update(now, dt, settings.audio)).multiplyScalar(settings.audioStrength / 100);
-  if (!settings.audio) U.audioBands.value.set(0, 0, 0);
+  if (!localPaused) {
+    U.audioBands.value.fromArray(audio.update(now, dt, settings.audio)).multiplyScalar(settings.audioStrength / 100);
+    U.audioPulse.value = audio.pulse * settings.audioStrength / 100;
+  }
+  if (!settings.audio || settings.audioStrength === 0) {
+    U.audioBands.value.set(0, 0, 0); U.audioPulse.value = 0;
+  }
+  U.radius.value = baseRadius * pose.zoom * (1 + U.audioBands.value.x * .035 + U.audioPulse.value * .045);
   U.exposure.value = settings.exposure / 100;
   U.cursorField.value = settings.cursorField / 100 * settings.cursor / 100;
-  U.infall.value = Math.min(1, cosmicPulse(activeTime, settings.events) + U.audioBands.value.x * .18);
+  U.infall.value = Math.min(1, cosmicPulse(activeTime, settings.events) + U.audioBands.value.x * .30 + U.audioPulse.value * .18);
   U.background.value = settings.background / 100;
   U.intensity.value = settings.intensity / 100;
   const palette = palettes[settings.preset];

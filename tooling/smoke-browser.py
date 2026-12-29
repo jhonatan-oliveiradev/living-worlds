@@ -1,9 +1,23 @@
-"""Optional Chromium smoke check: python -m pip install playwright; python tooling/smoke-browser.py."""
+"""Optional Chromium smoke check: python -m pip install playwright pillow; python tooling/smoke-browser.py."""
 from pathlib import Path
 import os
 import math
 import tempfile
+from io import BytesIO
+from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
+
+def changed_fraction(before, after):
+    """Compare actual central canvas pixels, excluding the diagnostics overlay."""
+    a=Image.open(BytesIO(before)).convert("RGB")
+    b=Image.open(BytesIO(after)).convert("RGB")
+    w,h=a.size
+    region=(int(w*.18),int(h*.12),int(w*.93),int(h*.72))
+    diff=ImageChops.difference(a.crop(region),b.crop(region))
+    r,g,blue=diff.split()
+    max_channel=ImageChops.lighter(ImageChops.lighter(r,g),blue)
+    hist=max_channel.histogram()
+    return sum(hist[12:])/sum(hist)
 
 entry = (Path(__file__).resolve().parents[1] / "apps/aion/dist/index.html").as_uri()
 with sync_playwright() as p:
@@ -84,31 +98,41 @@ with sync_playwright() as p:
     live.goto(entry)
     live.wait_for_selector("canvas[data-ready=true]", timeout=45000)
     live.evaluate("""wallpaperPropertyListener.applyUserProperties({speed:{value:0},cinematic:{value:false},events:{value:false},diagnostics:{value:true}})""")
+    # Keep diagnostics text available to assertions but exclude its changing pixels.
+    live.add_style_tag(content="#diagnostics-panel { visibility: hidden !important; }")
     live.wait_for_timeout(400)
     before = live.locator("canvas").screenshot()
     live.evaluate("""document.querySelector('#sky').dispatchEvent(new MouseEvent('mousemove',{clientX:600,clientY:40,bubbles:true}))""")
     live.wait_for_timeout(900)
     assert "Mouse: 1" in live.locator("#diagnostics-panel").text_content()
     assert before != live.locator("canvas").screenshot(), "Legacy MouseEvent must change actual canvas rendering"
-    live.wait_for_timeout(1000)
+    live.evaluate("document.querySelector('#sky').dispatchEvent(new MouseEvent('mousemove',{clientX:385,clientY:185,bubbles:true}))")
+    live.wait_for_timeout(1800)
     field_off = live.locator("canvas").screenshot()
     live.evaluate("wallpaperPropertyListener.applyUserProperties({cursorField:{value:100}})")
     live.wait_for_timeout(500)
-    assert field_off != live.locator("canvas").screenshot(), "Cursor field must change actual canvas"
+    field_on = live.locator("canvas").screenshot()
+    fraction=changed_fraction(field_off,field_on)
+    assert fraction > .025, f"Cursor field affected too few pixels: {fraction:.3%}"
+    print(f"PASS: cursor plasma field changed {fraction:.1%} of central pixels by >=12 levels")
     live.evaluate("wallpaperPropertyListener.applyUserProperties({cursor:{value:0},audio:{value:true},audioStrength:{value:100}})")
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({audioStrength:{value:65},exposure:{value:150},intensity:{value:150}})")
     live.wait_for_timeout(700)
     assert live.evaluate("window.audioRegistrations") == 1
     silent = live.locator("canvas").screenshot()
-    live.evaluate("window.audioTimer=setInterval(()=>injectAudio(Array(128).fill(.9)),30)")
-    live.wait_for_timeout(900)
+    live.evaluate("window.audioTimer=setInterval(()=>injectAudio(Array(128).fill(.012)),30)")
+    live.wait_for_timeout(1800)
     assert "Audio: enabled" in live.locator("#diagnostics-panel").text_content()
     assert "Bands: 0 / 0 / 0" not in live.locator("#diagnostics-panel").text_content()
-    assert silent != live.locator("canvas").screenshot(), "Native audio injection must change actual canvas"
+    reactive=live.locator("canvas").screenshot()
+    fraction=changed_fraction(silent,reactive)
+    assert fraction > .025, f"Low-level native audio affected too few pixels: {fraction:.3%}"
+    print(f"PASS: low-level native audio changed {fraction:.1%} of central pixels by >=12 levels at high exposure/intensity")
     live.evaluate("clearInterval(window.audioTimer); wallpaperPropertyListener.applyUserProperties({audio:{value:false}})")
     live.wait_for_timeout(500)
     assert "Bands: 0 / 0 / 0" in live.locator("#diagnostics-panel").text_content()
     original = live.locator("canvas").screenshot()
-    live.evaluate("wallpaperPropertyListener.applyUserProperties({exposure:{value:150}})")
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({exposure:{value:100}})")
     live.wait_for_timeout(500)
     assert original != live.locator("canvas").screenshot(), "Exposure must change actual canvas"
     live.evaluate("wallpaperPropertyListener.applyUserProperties({quality:{value:'adaptive'}})")

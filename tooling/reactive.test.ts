@@ -66,3 +66,25 @@ test('new controls are opt-in and clamped', () => {
   assert.equal(next.audio,true); assert.equal(next.quality,'adaptive'); assert.equal(next.exposure,150);
   assert.equal(next.cursorField,0); assert.equal(next.audioStrength,99);
 });
+test('low-level native audio produces a visible normalized signal, bounded transient and silent decay', () => {
+  const audio = new AudioEnvelope();
+  const low = Array(128).fill(.012);
+  low.fill(.020,0,8); low.fill(.020,64,72);
+  let bands=[0,0,0]; let pulse=0;
+  for(let i=0;i<30;i++) {
+    audio.push(low,i*33);
+    bands=[...audio.update(i*33,.033,true)];
+    pulse=Math.max(pulse,audio.pulse);
+  }
+  assert.ok(bands[0]>.60 && bands[1]>.45 && bands[0]>bands[1]);
+  assert.ok(pulse>.35 && pulse<=1);
+  assert.ok(audio.raw[0]<.021);
+  audio.push(Array(128).fill(1),1000);
+  assert.ok(audio.update(1000,.1,true).every(v=>v>=0&&v<=1));
+  for(let i=0;i<160;i++) bands=[...audio.update(1400+i*33,.033,true)];
+  assert.ok(bands.every(v=>v<.001)); assert.ok(audio.pulse<.001);
+  assert.deepEqual(audio.raw,[0,0,0]);
+  audio.reset();
+  audio.push(Array(128).fill(.0005),8000);
+  assert.deepEqual(audio.update(8033,.033,true),[0,0,0]);
+});
