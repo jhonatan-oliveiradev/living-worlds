@@ -75,3 +75,45 @@ test('manual reading and celestial interruption respect smooth bounded priority'
     assert.ok(Math.abs(a.reading-b.reading)<.01);
   }
 });
+
+import {pageTurnAt,pageTiming} from '../apps/ione/src/behavior.ts';
+test('one page turns within a reading hold, with anticipation and settle',()=>{
+  const start=5+pageTiming.start;
+  assert.deepEqual(pageTurnAt(start-.01),{progress:0,grip:0,active:false});
+  const anticipation=pageTurnAt(start+.2);
+  assert.equal(anticipation.progress,0);assert.ok(anticipation.grip>0&&anticipation.grip<1);
+  const mid=pageTurnAt(start+pageTiming.anticipation+pageTiming.flip/2);
+  assert.ok(Math.abs(mid.progress-.5)<1e-10);assert.equal(mid.grip,1);
+  const settle=pageTurnAt(start+pageTiming.anticipation+pageTiming.flip+.2);
+  assert.equal(settle.progress,1);assert.ok(settle.grip>0&&settle.grip<1);
+  assert.equal(pageTurnAt(start+2.71).active,false);
+  assert.equal(pageTurnAt(46.9).active,true);
+  assert.equal(pageTurnAt(9.9,false).active,false);
+});
+test('page gesture follows manual reading clock and handles celestial interruptions',()=>{
+  assert.equal(pageTurnAt(24.9,true,20).active,true);
+  assert.equal(pageTurnAt(24.9,true,20,23).active,false);
+  assert.equal(pageTurnAt(24.9,true,20,24.5).active,true);
+  for(let t=0;t<180;t+=.019){
+    const p=pageTurnAt(t);
+    assert.ok(p.progress>=0&&p.progress<=1&&p.grip>=0&&p.grip<=1);
+    if(p.active)assert.ok(attentionAt(t).reading>.999);
+  }
+  const project=JSON.parse(readFileSync(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
+  assert.deepEqual(project.general.properties.pageTurns,{text:'Page turns',type:'bool',value:true});
+});
+
+import {companionPoseAt} from '../apps/ione/src/behavior.ts';
+test('sleeping companion makes infrequent bounded gestures on the world clock',()=>{
+  assert.deepEqual(companionPoseAt(0,1),{ear:0,tail:0});
+  assert.ok(companionPoseAt(3.925,1).ear>.99);
+  assert.ok(companionPoseAt(4.27,1).ear<-.6);
+  assert.ok(companionPoseAt(10.9,1).tail>.99);
+  assert.deepEqual(companionPoseAt(10.9,0),{ear:0,tail:0});
+  assert.deepEqual(companionPoseAt(10.9,1,false),{ear:0,tail:0});
+  assert.equal(companionPoseAt(27.9,1).ear,0);
+  for(let t=0;t<200;t+=.013){
+    const p=companionPoseAt(t,.8);
+    assert.ok(Math.abs(p.ear)<=.8&&p.tail>=0&&p.tail<=.8);
+  }
+});

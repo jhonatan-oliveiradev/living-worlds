@@ -13,11 +13,14 @@ export type AttentionMode = 'observing'|'reading'|'returning'|'celestial';
 export interface AttentionPose { reading:number; celestial:number; transitionBlink:number; mode:AttentionMode }
 const smooth=(n:number)=>{const x=clamp01(n);return x*x*(3-2*x);};
 const readingStart=5,readingHold=9,readingTransition=1.2,readingPeriod=37;
-export function attentionAt(time:number, enabled=true, manualReading?:number, celestialStart?:number):AttentionPose {
-  if(!enabled||!Number.isFinite(time))return {reading:0,celestial:0,transitionBlink:0,mode:'observing'};
+function readingElapsed(time:number,manualReading?:number):number {
   const phase=manualReading!==undefined&&time>=manualReading?time-manualReading+readingStart:time;
   const cycle=((phase%readingPeriod)+readingPeriod)%readingPeriod;
-  const elapsed=cycle-readingStart;
+  return cycle-readingStart;
+}
+export function attentionAt(time:number, enabled=true, manualReading?:number, celestialStart?:number):AttentionPose {
+  if(!enabled||!Number.isFinite(time))return {reading:0,celestial:0,transitionBlink:0,mode:'observing'};
+  const elapsed=readingElapsed(time,manualReading);
   const duration=readingHold+readingTransition*2;
   let reading=0;
   let transitionBlink=0;
@@ -32,4 +35,43 @@ export function attentionAt(time:number, enabled=true, manualReading?:number, ce
   reading*=1-celestial;
   const mode:AttentionMode=celestial>.05?'celestial':reading>.95?'reading':reading>.05?(elapsed>readingHold+readingTransition?'returning':'reading'):'observing';
   return {reading,celestial,transitionBlink:transitionBlink*(1-celestial),mode};
+}
+
+
+// A single leaf turns during the stable reading hold, with grip anticipation
+// and settling. A meteor that begins before the gesture may suppress it;
+// one that arrives after the gesture begins cannot strand the leaf in mid-air.
+export interface PagePose {progress:number;grip:number;active:boolean}
+const pageIdle:PagePose={progress:0,grip:0,active:false};
+export const pageTiming={start:4,anticipation:.45,flip:1.65,settle:.60} as const;
+export function pageTurnAt(time:number,enabled=true,manualReading?:number,celestialStart?:number):PagePose {
+  if(!enabled||!Number.isFinite(time))return pageIdle;
+  const elapsed=readingElapsed(time,manualReading)-pageTiming.start;
+  const total=pageTiming.anticipation+pageTiming.flip+pageTiming.settle;
+  if(elapsed<0||elapsed>=total)return pageIdle;
+  const start=time-elapsed;
+  if(celestialStart!==undefined&&celestialStart<=start&&start-celestialStart<4.6)return pageIdle;
+  return {
+    progress:smooth((elapsed-pageTiming.anticipation)/pageTiming.flip),
+    grip:smooth(elapsed/pageTiming.anticipation)*smooth((total-elapsed)/pageTiming.settle),
+    active:true
+  };
+}
+
+// Sleeping companion: infrequent, independent dream gestures. The shared world
+// clock pauses these along with the rest of the observatory.
+export interface CompanionPose {ear:number;tail:number}
+function pulse(time:number,period:number,offset:number,duration:number):number {
+  const phase=((time%period)+period)%period-offset;
+  if(phase<=0||phase>=duration)return 0;
+  return Math.sin(Math.PI*phase/duration);
+}
+export function companionPoseAt(worldTime:number,environment:number,enabled=true):CompanionPose {
+  if(!enabled||!Number.isFinite(worldTime)||!Number.isFinite(environment)||environment<=0)return {ear:0,tail:0};
+  const strength=clamp01(environment);
+  // Two short ear flicks, one slower tail-tip movement.
+  return {
+    ear:strength*(pulse(worldTime,17,3.8,.25)-.65*pulse(worldTime,17,4.13,.29)),
+    tail:strength*pulse(worldTime,29,10,1.8)
+  };
 }

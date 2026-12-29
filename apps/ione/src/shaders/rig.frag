@@ -23,6 +23,10 @@ uniform sampler2D uCat;
 uniform sampler2D uReadTexture;
 uniform float uReading;
 uniform float uCelestial;
+uniform float uPageProgress;
+uniform float uPageGrip;
+uniform float uCatEar;
+uniform float uCatTail;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -171,6 +175,35 @@ vec2 readingFlow(vec2 p,float r){
   f+=posePoint(p,vec2(215,238),vec2(215,238),r);
   return f.xy/max(f.z,1e-10);
 }
+// Book-local projected leaf: the spine never moves. The fold rolls from the
+// right stack to the left, visible only above the illustrated front covers.
+vec4 turningLeaf(vec2 p){
+  if(uPageProgress<=0.||uPageProgress>=1.||p.x<1053.||p.x>1282.||p.y<285.||p.y>382.)return vec4(0.);
+  float angle=uPageProgress*3.14159265;
+  float lift=sin(angle);
+  float width=103.*cos(angle);
+  // The leaf passes edge-on near the midpoint; a curved free edge is retained.
+  float curl=12.*lift;
+  float dx=p.x-1167.;
+  float span=width+curl;
+  if(abs(span)<.8)return vec4(0.);
+  float s=dx/span;
+  if(s<0.||s>1.)return vec4(0.);
+  float top=378.-28.*s-60.*lift*sin(s*1.5707963)-7.*sin(s*3.14159265);
+  float cover=378.-(dx<0.?(-dx)*.215:dx*.20);
+  float height=max(1.,cover-top);
+  float v=(p.y-top)/height;
+  float inside=smoothstep(0.,1.1,p.y-top)*(1.-smoothstep(cover-0.8,cover+0.7,p.y));
+  inside*=smoothstep(0.,1.1,abs(dx))*(1.-smoothstep(abs(span)-1.2,abs(span),abs(dx)));
+  float opacity=smoothstep(0.,.08,uPageProgress)*(1.-smoothstep(.92,1.,uPageProgress));
+  // Warm paper, a darker folded half and fine ink ruling grounded in the palette.
+  vec3 paper=mix(vec3(.77,.60,.42),vec3(.99,.90,.72),.50+.35*cos(s*2.2-angle*.5));
+  paper*=.94+.06*cos(v*3.14159265);
+  float edge=1.-smoothstep(.7,2.,p.y-top);
+  float ruling=(1.-smoothstep(.06,.16,abs(fract(v*4.4)-.5)))*smoothstep(.18,.35,s)*(1.-smoothstep(.82,.94,s))*smoothstep(.15,.30,v);
+  paper=mix(paper,vec3(.60,.40,.26),edge*.65+ruling*.16);
+  return vec4(paper,inside*opacity);
+}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
   vec2 sceneUv=p/uSize;
@@ -194,6 +227,16 @@ void main(){
   q.x-=uMotion*cloth*sin(uTime*.66+q.y*8.)*.008;
   q.y-=uMotion*cloth*sin(uTime*.78+q.x*9.)*.005;
   q.x-=uMotion*uWind*cloth*.004;
+  // A small, skin-gated grip adjustment rather than warping the whole book.
+  // The two wrist anchors stay fixed; the right fingers anticipate the curl.
+  if(uPageGrip>0.&&p.x>1065.&&p.x<1333.&&p.y>403.&&p.y<463.){
+    vec3 original=texture(uIone,q).rgb;
+    float skin=smoothstep(.10,.24,original.r-original.b)*smoothstep(.48,.72,original.r);
+    float left=region(p,vec2(1096.,423.),vec2(25.,21.));
+    float right=region(p,vec2(1294.,432.),vec2(32.,23.));
+    vec2 delta=vec2(-left*1.2+right*2.8,left*.9+right*2.5);
+    q+=delta*skin*uPageGrip*uMotion/uPlacement.zw;
+  }
   bool inside=all(greaterThanEqual(q,vec2(0)))&&all(lessThanEqual(q,vec2(1)));
   vec4 ink=inside?texture(uIone,q):vec4(0);
   // Perform the head pose transition within a registered head/neck patch only.
@@ -250,6 +293,8 @@ void main(){
   float shadow=region(p,vec2(1050.,816.),vec2(225.,26.));
   bg*=1.-.16*shadow;
   vec3 result=mix(bg,ink.rgb,ink.a);
+  vec4 leaf=turningLeaf(p);
+  result=mix(result,leaf.rgb,leaf.a);
   // The table follows its actual rear edge, not a diagonal crossing the hem.
   // The near skirt panel is foreground cloth, draped in front of the corner;
   // preserve its continuous silhouette rather than cutting a straight line through it.
@@ -265,6 +310,16 @@ void main(){
     vec2 catUV=(p-catPos)/catSize;
     float breathe=sin(uWorldTime*1.35)*.018*uEnvironment*region(catUV,vec2(.62,.44),vec2(.45,.45));
     catUV.y+=breathe*(1.-catUV.y);
+    // Local ear-tip and curled tail motion, not whole-cat sliding.
+    // Keep the eye, nose, paws and contact with the rug anchored.
+    float earLeft=region(catUV,vec2(.18,.50),vec2(.094,.17));
+    float earRight=region(catUV,vec2(.47,.30),vec2(.075,.13));
+    float ear=uCatEar*(earLeft+.65*earRight)*(1.-smoothstep(.55,.67,catUV.y));
+    catUV.x-=ear*.023;
+    catUV.y+=ear*.015;
+    float tailTip=region(catUV,vec2(.59,.83),vec2(.17,.14))*smoothstep(.47,.53,catUV.x);
+    catUV.x-=uCatTail*.011*tailTip;
+    catUV.y+=uCatTail*.035*tailTip;
     float catShadow=region(p,vec2(907.,836.),vec2(89.,16.));
     result*=1.-catShadow*.22;
     if(all(greaterThanEqual(catUV,vec2(0.)))&&all(lessThanEqual(catUV,vec2(1.)))){

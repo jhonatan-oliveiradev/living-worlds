@@ -56,3 +56,18 @@ Verification: 35 Node tests, typecheck, production build, and native software GL
 - An independent fully closed reading eyelid cel, individually animated hands/page turning, and fully separated layers remain later work. The keyframe swap can still show a small contour change; actual desktop motion and GPU cost require acceptance on Windows.
 
 Verification: 37 Node tests, TypeScript and Vite production build; native software GLES3 13-frame smoke test (including reading, transition, celestial states), with unchanged book and skirt regions and the previous environment/radiance/companion regression checks. Not a native Wallpaper Engine or hardware performance validation.
+
+## Slice 07 — The reading ritual
+
+- Motion brief: tranquil, organic, intentional. One small story beat per reading hold, never a continuous book animation. The book covers and spine stay planted while a single warm-paper leaf rolls from right to left behind the front edges.
+- The shared character clock schedules a 2.7-second gesture: 450 ms grip anticipation, 1.65 s leaf turn, 600 ms settle. A meteor already active at the gesture onset suppresses it; a meteor arriving during the gesture allows the page to settle. There is no new requestAnimationFrame, timer, dependency, or texture.
+- The projected procedural leaf is clipped to its page silhouette and the painted cover edge; the subtle warm paper shading follows its curl. Tiny skin-gated grip displacement is restricted to the two hand regions, not the book cover or the rest of the character. This is an illustrated page-turn illusion, not a 3D book mesh or independently articulated fingers. A fully reaching hand cel would require a dedicated registered asset.
+- **Page turns** is an independent native Wallpaper Engine property. In the browser preview, **Test reading & page turn** starts a full reading cycle; the gesture begins about four simulation seconds later. Character attention off, character movement zero, page turns off, or paused simulation prevent/stop the gesture. The original static composition remains the fallback.
+
+## Slice 08 — The sleeping companion (first behavior pass)
+
+- The companion's existing respiration is joined by a pair of intermittent ear flicks and a slower curled tail-tip gesture, with independent cycle timings (17 and 29 world-clock seconds). The localized inverse warps are constrained away from the face and paws. No whole-cat translation.
+- The existing companion visibility toggle and Environment motion setting govern the gestures. World clock pause/zero environment motion freezes/stops the behavior; no artificial sound or microphone use.
+- A full wake-up, stretch, yawn, or alternate sleeping pose would need registered animation cels; these are deliberately not attempted with a large deformation of the sleeping artwork.
+
+Verification for slices 07–08: 40 Node tests, TypeScript and Vite production build; native software GLES3 21-frame smoke (five phases of the turning leaf, paired ear/tail gestures, exact page settled pose, stationary paws, unchanged skirt/book/head outside the new local motion, prior environment/radiance regression checks). Actual Windows host animation and GPU profiling remain pending.

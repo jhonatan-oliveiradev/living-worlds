@@ -2,7 +2,7 @@ import { FrameClock } from '../../../packages/core/src/frame-clock';
 import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '../../../packages/wallpaper-bridge/src/index';
 import { art, sceneFraming, ease } from './layout';
 import { createRig, type Rig } from './rig';
-import { blinkEnvelope, attentionAt } from './behavior';
+import { blinkEnvelope, attentionAt, pageTurnAt, companionPoseAt } from './behavior';
 import { advanceEnvironment, meteorAt } from './environment';
 import {scenePointer,cursorField,breeze} from './interaction';
 import './style.css';
@@ -15,6 +15,7 @@ canvas.width=art.width; canvas.height=art.height;
 const clock=new FrameClock();
 let cursorStrength=.65,pointerActivity=0,pointerAt=-Infinity,clientX=0,clientY=0;
 let nebulaRadiance=.85,skyRadiance=.85,companion=true;
+let pageTurnsEnabled=true;
 let attentionEnabled=true,manualReading:number|undefined,celestialStart:number|undefined,meteorWasActive=false;
 let environment=.8,events=true,worldTime=0,manualMeteor:number|undefined;
 let motion=.6,starlight=.6,audioEnabled=true,test=0,hostPaused=false,localPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,6 +44,7 @@ bindWallpaperHost({applyUserProperties(p){
   const nebula=numberProperty(p,'nebulaRadiance',0,100);if(nebula!==undefined)nebulaRadiance=nebula/100;
   const skyRadianceValue=numberProperty(p,'skyRadiance',0,100);if(skyRadianceValue!==undefined)skyRadiance=skyRadianceValue/100;
   if(typeof p.attention?.value==='boolean')attentionEnabled=p.attention.value;
+  if(typeof p.pageTurns?.value==='boolean')pageTurnsEnabled=p.pageTurns.value;
   if(typeof p.companion?.value==='boolean'){companion=p.companion.value;if(rigCanvas.hidden)fallback();}
   const env=numberProperty(p,'environment',0,100);if(env!==undefined)environment=env/100;
   if(typeof p.events?.value==='boolean')events=p.events.value;
@@ -64,6 +66,7 @@ range('sky-radiance',v=>skyRadiance=v);
 el<HTMLInputElement>('companion').addEventListener('change',e=>{companion=(e.target as HTMLInputElement).checked;if(rigCanvas.hidden)fallback();schedule();});
 el<HTMLInputElement>('events').addEventListener('change',e=>{events=(e.target as HTMLInputElement).checked;schedule();});
 el<HTMLInputElement>('attention').addEventListener('change',e=>{attentionEnabled=(e.target as HTMLInputElement).checked;manualReading=undefined;celestialStart=undefined;schedule();});
+el<HTMLInputElement>('page-turns').addEventListener('change',e=>{pageTurnsEnabled=(e.target as HTMLInputElement).checked;schedule();});
 el<HTMLButtonElement>('reading').addEventListener('click',()=>{if(attentionEnabled&&motion>0&&!localPaused&&attentionAt(t,true,manualReading,celestialStart).mode==='observing'){manualReading=t;schedule();}});
 el<HTMLButtonElement>('meteor').addEventListener('click',()=>{manualMeteor=worldTime;schedule();});
 range('motion',v=>motion=v);range('starlight',v=>starlight=v);range('test',v=>test=v);
@@ -84,13 +87,15 @@ function draw(now:number){
   if(meteorActive&&!meteorWasActive&&attentionEnabled&&motion>0)celestialStart=t;
   meteorWasActive=meteorActive;
   const attention=attentionAt(t,attentionEnabled&&motion>0,manualReading,celestialStart);
+  const page=pageTurnAt(t,pageTurnsEnabled&&attentionEnabled&&motion>0,manualReading,celestialStart);
+  const catPose=companionPoseAt(worldTime,environment,companion);
   pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
   const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect());
   const wind=breeze(worldTime)*environment;
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
   x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
-  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:Math.max(blinkEnvelope(t),attention.transitionBlink),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial});revealRig();}
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:Math.max(blinkEnvelope(t),attention.transitionBlink),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail});revealRig();}
   if(ctx){
     ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.
@@ -119,7 +124,7 @@ function draw(now:number){
     ctx.globalCompositeOperation='source-over';
   }
   if(preview)el<HTMLButtonElement>('reading').disabled=!attentionEnabled||motion<=0||localPaused||attention.mode!=='observing';
-  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'}\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
+  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'}\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
   if(!localPaused)schedule();
 }
 el('pause').textContent=localPaused?'Play':'Pause';

@@ -71,6 +71,11 @@
         "text": "Character attention",
         "type": "bool",
         "value": true
+      },
+      "pageTurns": {
+        "text": "Page turns",
+        "type": "bool",
+        "value": true
       }
     }
   },

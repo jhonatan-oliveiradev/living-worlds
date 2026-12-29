@@ -74,9 +74,9 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
 # Render matched baseline and independently disabled controls at the exact same clocks.
-def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.):
+def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.):
  u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
- u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail)
  gl('glDrawArrays',None,[U,I,I])(4,0,3)
  data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
  assert gl('glGetError',U,[])()==0
@@ -87,8 +87,12 @@ no_cat=render_controls(.85,.85,0.)
 reading=render_controls(.85,.85,1.,1.)
 transition=render_controls(.85,.85,1.,.5,0.,1.)
 celestial=render_controls(.85,.85,1.,0.,1.)
+pages=[(f'page-{i}',render_controls(.85,.85,1.,1.,0.,0.,v,1.)) for i,v in enumerate([.12,.25,.5,.75,.88])]
+settled=render_controls(.85,.85,1.,1.,0.,0.,1.,0.)
+ears=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,1.,0.)
+tail=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,0.,1.)
 if len(sys.argv)>1:
- for name,data in [('reading',reading),('transition',transition),('celestial',celestial)]:
+ for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages:
   Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
@@ -111,5 +115,18 @@ for name,data in [('reading',reading),('transition',transition),('celestial',cel
  assert changed(frames[2],data,(1285,115,1535,305))>100,(name,'head')
  assert changed(frames[2],data,(1050,350,1290,463))==0,(name,'book')
  assert changed(frames[2],data,(1210,570,1480,800))==0,(name,'skirt')
-# Keep stable architectural and character regions away from the newly animated material.
-print('GLES3: thirteen frames rendered; localized animation, radiance/companion toggles and off-state invariance verified; no GL errors.')
+# Leaf and grip change locally and the complete gesture returns to the exact original cel.
+assert settled==reading
+for name,data in pages:
+ assert changed(reading,data,(1053,285,1283,383))>25,(name,'leaf')
+ assert changed(reading,data,(1065,403,1333,463))>25,(name,'grip')
+ assert changed(reading,data,(1285,115,1535,285))==0,(name,'head')
+ assert changed(reading,data,(1210,570,1480,800))==0,(name,'dress')
+ assert changed(reading,data,(830,750,990,850))==0,(name,'companion')
+assert changed(reading,ears,(827,760,919,815))>50
+assert changed(reading,tail,(900,815,968,844))>50
+for gesture in [ears,tail]:
+ assert changed(reading,gesture,(856,813,898,831))==0,'paws remain planted'
+ assert changed(reading,gesture,(1020,330,1330,470))==0,'book unchanged'
+ assert changed(reading,gesture,(1210,570,1480,800))==0,'skirt unchanged'
+print('GLES3: twenty-one frames rendered; book and grip gestures, cat ears/tail, settled pose and previous regression checks; no GL errors.')
