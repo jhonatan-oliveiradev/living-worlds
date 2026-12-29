@@ -1,1 +1,26 @@
-{"name":"living-worlds","private":true,"version":"0.0.1","type":"module","workspaces":["apps/*","packages/*"],"engines":{"node":">=22.12"},"scripts":{"dev":"npm run dev -w @living-worlds/aion","build":"npm run build -w @living-worlds/aion","preview":"npm run preview -w @living-worlds/aion","typecheck":"tsc --noEmit","test":"node --experimental-strip-types --test tooling/*.test.ts","check":"npm run typecheck && npm test && npm run build"},"devDependencies":{"typescript":"5.9.3","@types/node":"22.15.30"}}
+{
+  "name": "living-worlds",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @living-worlds/aion",
+    "build": "npm run build -w @living-worlds/aion",
+    "preview": "npm run preview -w @living-worlds/aion",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tooling/*.test.ts",
+    "check": "npm run typecheck && npm test && npm run build",
+    "wallpaper:sync": "node tooling/sync-wallpaper.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "22.15.30"
+  }
+}

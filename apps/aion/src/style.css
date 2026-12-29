@@ -17,3 +17,5 @@ input[type=checkbox] { width: auto; }
 button, select { color: inherit; background: #201625; border: 1px solid #70526388; padding: 7px 10px; border-radius: 5px; font: inherit; }
 button { cursor: pointer; margin-right: 8px; }
 #status { display: block; margin-top: 12px; }
+
+#diagnostics-panel { position: absolute; left: 3%; bottom: 5%; padding: 10px 14px; background: #100c15e8; border: 1px solid #70526388; border-radius: 8px; color: #f2e7eb; white-space: pre-line; pointer-events: none; }

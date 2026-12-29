@@ -6,6 +6,7 @@
     <canvas id="sky" aria-hidden="true"></canvas>
     <div id="fallback" hidden>AION · WebGL 2 unavailable</div>
     <div id="hud" hidden><span>OBSERVATORY / JO–001</span><strong>AION</strong><span>ARTIFICIAL SINGULARITY · RECORD 2186</span></div>
+    <output id="diagnostics-panel" hidden aria-label="Runtime diagnostics"></output>
     <aside id="controls" hidden aria-label="Preview controls">
       <header><span>Living Worlds / 001</span><strong>AION</strong><small>Cinematic renderer preview</small></header>
       <label>Color preset <select id="preset"><option value="original">AION Original</option><option value="horizon">Event Horizon</option><option value="redshift">Redshift</option><option value="amber">Amber</option></select></label>
@@ -21,6 +22,8 @@
       <label>Emission <input id="emission" type="range" min="0" max="250" value="100"></label>
       <label>Size <input id="scale" type="range" min="60" max="150" value="100"></label>
       <label>Position <input id="position" type="range" min="25" max="75" value="58"></label>
+      <label>Cursor influence <input id="cursor" type="range" min="0" max="100" value="75"></label>
+      <label>Runtime diagnostics <input id="diagnostics" type="checkbox"></label>
       <label>Observatory <input id="hud-toggle" type="checkbox"></label>
       <button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button>
       <output id="status" aria-live="polite">Initializing renderer</output>

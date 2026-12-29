@@ -132,5 +132,19 @@
     "max": 150,
     "value": 100,
     "order": 13
+  },
+  "cursor": {
+    "type": "slider",
+    "text": "Cursor influence",
+    "min": 0,
+    "max": 100,
+    "value": 75,
+    "order": 14
+  },
+  "diagnostics": {
+    "type": "bool",
+    "text": "Runtime diagnostics",
+    "value": false,
+    "order": 15
   }
 }

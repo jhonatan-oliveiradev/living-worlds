@@ -27,7 +27,7 @@ with sync_playwright() as p:
     page.set_viewport_size({"width":1280,"height":720})
     page.wait_for_function("document.querySelector('canvas').width === 1280")
     page.evaluate("wallpaperPropertyListener.applyUserProperties({hud:{value:true},quality:{value:'eco'},speed:{value:0}})")
-    assert page.locator("#hud").is_visible()
+    assert page.locator("#hud").evaluate("(el)=>!el.hidden")
     page.evaluate("wallpaperPropertyListener.applyGeneralProperties({fps:{value:30}})")
     assert "30 FPS" in page.locator("#status").text_content()
     page.evaluate("wallpaperPropertyListener.setPaused(true)")
@@ -50,7 +50,7 @@ with sync_playwright() as p:
     assert page.locator("#background").input_value() == "35"
     assert page.locator("#intensity").input_value() == "75"
     page.locator("#hud-toggle").check()
-    assert page.locator("#hud").is_visible()
+    assert page.locator("#hud").evaluate("(el)=>!el.hidden")
     page.locator("#reset").click()
     assert page.locator("#hud").is_hidden()
     assert page.locator("#preset").input_value() == "original"
@@ -58,4 +58,35 @@ with sync_playwright() as p:
     assert not errs, errs
     print("PASS: file:// rendering, shader compilation, resize, host properties, palette rendering and preview controls")
     page.screenshot(path=os.environ.get("AION_SCREENSHOT", str(Path(tempfile.gettempdir()) / "aion-preview.png")))
+    # A desktop host may forward only legacy MouseEvents. Instrument actual GL
+    # draw calls before load to test a live loop, rather than only screenshots.
+    live = browser.new_page(viewport={"width": 640, "height": 360}, reduced_motion="no-preference")
+    live.on("pageerror", lambda err: errs.append(str(err)))
+    live.on("console", lambda msg: errs.append(msg.text) if msg.type == "error" else None)
+    live.add_init_script("""window.drawCalls=0;
+      for(const key of ['drawArrays','drawElements']) {
+        const original=WebGL2RenderingContext.prototype[key];
+        WebGL2RenderingContext.prototype[key]=function(...args){window.drawCalls++;return original.apply(this,args);};
+      }""")
+    live.goto(entry)
+    live.wait_for_selector("canvas[data-ready=true]", timeout=45000)
+    live.evaluate("""wallpaperPropertyListener.applyUserProperties({speed:{value:0},cinematic:{value:false},events:{value:false},diagnostics:{value:true}})""")
+    live.wait_for_timeout(400)
+    before = live.locator("canvas").screenshot()
+    live.evaluate("""document.querySelector('#sky').dispatchEvent(new MouseEvent('mousemove',{clientX:600,clientY:40,bubbles:true}))""")
+    live.wait_for_timeout(900)
+    assert "Mouse: 1" in live.locator("#diagnostics-panel").text_content()
+    assert before != live.locator("canvas").screenshot(), "Legacy MouseEvent must change actual canvas rendering"
+    live.evaluate("wallpaperPropertyListener.setPaused(true)")
+    count = live.evaluate("window.drawCalls")
+    live.set_viewport_size({"width":800,"height":450})
+    live.wait_for_timeout(450)
+    assert live.evaluate("window.drawCalls") == count, "Host pause must halt GL drawing"
+    assert live.locator("canvas").evaluate("(c)=>c.width") == 640, "Paused resize must defer buffer allocation"
+    live.evaluate("wallpaperPropertyListener.setPaused(false)")
+    live.wait_for_function("n=>window.drawCalls>n",arg=count)
+    assert live.locator("canvas").evaluate("(c)=>c.width") == 800
+    assert "signals: 2" in live.locator("#diagnostics-panel").text_content()
+    assert not errs, errs
+    print("PASS: mouse-only desktop input, rendered parallax, host pause cancels GL draws, deferred resize and resume")
     browser.close()

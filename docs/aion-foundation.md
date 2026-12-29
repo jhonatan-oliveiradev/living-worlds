@@ -38,7 +38,7 @@ Open the preview URL with `?preview` for the control panel; without the query th
 1. Run `npm ci` and `npm run build`.
 2. Open Wallpaper Engine > Wallpaper Editor > File > New. Select `apps/aion/dist/index.html`. Import only the dist folder, not sources or node_modules.
 3. Name the project AION — The Living Singularity. The editor creates the project's own project.json.
-4. Use Edit > Change Project Settings to create the user properties below. The bundled `wallpaper-properties.json` is a proposed property-map reference (not an auto-installed manifest). Alternatively, after closing the editor, merge its entries into the generated project.json's general.properties object, preserving the existing project metadata. Reopen and verify every property; editor-generated definitions are authoritative.
+4. For an existing imported AION project, use the [sync command](aion-desktop-acceptance.md#existing-local-project-install-properties-and-preview) to merge all properties and install a preview. Alternatively use Edit > Change Project Settings to create the user properties below. The bundled `wallpaper-properties.json` is a proposed property-map reference (not an auto-installed manifest). Alternatively, after closing the editor, merge its entries into the generated project.json's general.properties object, preserving the existing project metadata. Reopen and verify every property; editor-generated definitions are authoritative.
 5. Apply the wallpaper. Check visual settings, FPS limit, pause/resume when a fullscreen application opens, and GPU load.
 
 | Key | Type | Range / options | Default |
@@ -57,8 +57,12 @@ Open the preview URL with `?preview` for the control panel; without the query th
 | events | Checkbox | on/off | on |
 | background | Slider | 0–100 | 65 |
 | intensity | Slider | 20–150 | 100 |
+| cursor | Slider | 0–100 | 75 |
+| diagnostics | Checkbox | on/off | off |
 
 References: [import](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html), [property listener](https://docs.wallpaperengine.io/en/web/api/propertylistener.html), [user properties](https://docs.wallpaperengine.io/en/web/customization/properties.html).
+
+See [desktop compatibility follow-up](aion-desktop-acceptance.md) for the first Windows report and reimport/retest instructions.
 
 ## Validation and next gate
 
