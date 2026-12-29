@@ -12,8 +12,18 @@ test('manifest sync retains unrelated metadata and valid user values', () => {
   assert.equal(next.general.properties.cursor.value,30); assert.equal(next.general.properties.preset.value,'amber');
   assert.equal(next.general.properties.speed.value,70); assert.equal(next.general.properties.diagnostics.value,false);
   assert.equal(next.preview,'aion-preview.jpg');
+  assert.equal(next.general.supportsaudioprocessing,true);
   assert.equal(Object.keys(next.general.properties).length,Object.keys(props).length+1);
   assert.equal(input.general.properties.speed.value,999);
   assert.throws(()=>mergeProject({...input,title:'Other wallpaper'},props));
   assert.throws(()=>mergeProject({...input,type:'scene'},props));
+});
+
+test('desktop audio processing is enabled independently of the visual audio toggle', () => {
+  const project = {type:'web',file:'index.html',title:'AION',general:{supportsaudioprocessing:false,properties:{audio:{value:false}}}};
+  const next = mergeProject(project,props);
+  assert.equal(next.general.supportsaudioprocessing,true);
+  assert.equal(next.general.properties.audio.value,false);
+  assert.equal(project.general.supportsaudioprocessing,false);
+  assert.equal(mergeProject(next,props).general.supportsaudioprocessing,true);
 });

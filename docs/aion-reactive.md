@@ -49,3 +49,9 @@ No Steam Workshop publication or merge is performed by this slice.
 - `npm run check`: strict TypeScript, 18/18 unit tests, successful Vite production build (approximately 489 kB JS, 126 kB gzip).
 - Chromium/SwiftShader: offline shader render and 4K, 3440×1440, 5120×2160 and 5120×1440 framing; palette changes; native callback simulation, actual canvas changes from spectrum/exposure/cursor field, audio-off reset, adaptive selection, legacy mouse input, host pause, deferred resizing and resume. All passed.
 - Adaptive pressure/recovery and budget ceilings covered by deterministic unit tests. Dynamic GPU performance and native audio capture require physical Windows acceptance.
+
+## Desktop audio capture follow-up
+
+The first desktop retest reported zero audio packets across Spotify, YouTube and PING despite the custom Audio response switch being on. The manual sync had not declared the native project capability. Wallpaper Engine requires `general.supportsaudioprocessing: true` in the installed project.json before it delivers desktop audio callbacks. The sync now writes this flag without altering saved visual preferences; it is independent of the custom Audio response setting.
+
+After updating the branch, exit Wallpaper Engine, run the existing sync command (the previously built Slice 02 bundle is sufficient), reopen and reapply. Make sure Wallpaper Engine's own Audio recording checkbox is enabled, as well as AION's Audio response. If packet count is still zero, check the host recording device and global Audio recording setting. See [official audio troubleshooting](https://docs.wallpaperengine.io/en/web/audio/visualizer.html#Audio-Visualizer-Problem-Solving) and [audio detection help](https://help.wallpaperengine.io/en/audio/audiodetection.html). Native Windows retest remains necessary.

@@ -20,7 +20,9 @@ export function mergeProject(project, properties) {
       : prop.type === 'combo' && prop.options.some(option => option.value === current);
     merged[key] = { ...prop, value: compatible ? current : prop.value };
   }
-  return { ...project, general: { ...project.general, properties: merged }, preview: 'aion-preview.jpg' };
+  // Desktop capture is gated by this native capability; the custom audio toggle
+  // controls only visual response, not whether the host delivers spectrum data.
+  return { ...project, general: { ...project.general, supportsaudioprocessing: true, properties: merged }, preview: 'aion-preview.jpg' };
 }
 
 async function sync(input) {
@@ -45,6 +47,7 @@ async function sync(input) {
   await rename(temporary, manifest);
   console.log('AION synchronized: ' + directory);
   console.log('Project metadata backup: ' + backup);
+  console.log('Native audio processing capability enabled (general.supportsaudioprocessing).');
   console.log(Object.keys(properties).length + ' AION properties installed; restart Wallpaper Engine and reapply.');
 }
 
