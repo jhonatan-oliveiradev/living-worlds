@@ -38,3 +38,16 @@ test('cursor maps scaled and offset art coordinates and excludes letterbox',()=>
 test('shared breeze is smooth and bounded',()=>{
   for(let t=0;t<200;t+=.037){assert.ok(Math.abs(breeze(t))<=1);assert.ok(Math.abs(breeze(t+.01)-breeze(t))<.01);}
 });
+
+import {readFileSync} from 'node:fs';
+test('living observatory registers independent radiance and companion settings',()=>{
+  const project=JSON.parse(readFileSync(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
+  const props=project.general.properties;
+  for(const key of ['nebulaRadiance','skyRadiance']){
+    assert.equal(props[key].type,'slider');assert.equal(props[key].min,0);assert.equal(props[key].max,100);
+    assert.ok(props[key].value>=0&&props[key].value<=100);
+  }
+  assert.equal(props.companion.type,'bool');assert.equal(props.companion.value,true);
+  const asset=readFileSync(new URL('../apps/ione/public/art/companion.webp',import.meta.url));
+  assert.equal(asset.subarray(0,4).toString(),'RIFF');assert.equal(asset.subarray(8,12).toString(),'WEBP');
+});

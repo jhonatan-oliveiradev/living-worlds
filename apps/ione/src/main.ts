@@ -14,12 +14,13 @@ panel.hidden=!preview;
 canvas.width=art.width; canvas.height=art.height;
 const clock=new FrameClock();
 let cursorStrength=.65,pointerActivity=0,pointerAt=-Infinity,clientX=0,clientY=0;
+let nebulaRadiance=.85,skyRadiance=.85,companion=true;
 let environment=.8,events=true,worldTime=0,manualMeteor:number|undefined;
 let motion=.6,starlight=.6,audioEnabled=true,test=0,hostPaused=false,localPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rig:Rig|undefined,rigEnabled=true,rigStatus='loading';
 const rigCanvas=el<HTMLCanvasElement>('rig');
-const fallback=()=>{rigCanvas.hidden=true;el('plate').hidden=false;};
-function revealRig(){if(rig&&rigEnabled){rigCanvas.hidden=false;el('plate').hidden=true;}else fallback();}
+const fallback=()=>{rigCanvas.hidden=true;el('plate').hidden=false;el('companion-fallback').hidden=!companion;};
+function revealRig(){if(rig&&rigEnabled){rigCanvas.hidden=false;el('plate').hidden=true;el('companion-fallback').hidden=true;}else fallback();}
 rigCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rigStatus='context lost';fallback();});
 rigCanvas.addEventListener('webglcontextrestored',()=>{rig?.dispose();rig=undefined;initRig();});
 async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';clock.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
@@ -38,6 +39,9 @@ const audioBinding=bindWallpaperAudio(samples=>{
 bindWallpaperHost({applyUserProperties(p){
   const m=numberProperty(p,'motion',0,100); if(m!==undefined)motion=m/100;
   const c=numberProperty(p,'cursor',0,100);if(c!==undefined)cursorStrength=c/100;
+  const nebula=numberProperty(p,'nebulaRadiance',0,100);if(nebula!==undefined)nebulaRadiance=nebula/100;
+  const skyRadianceValue=numberProperty(p,'skyRadiance',0,100);if(skyRadianceValue!==undefined)skyRadiance=skyRadianceValue/100;
+  if(typeof p.companion?.value==='boolean'){companion=p.companion.value;if(rigCanvas.hidden)fallback();}
   const env=numberProperty(p,'environment',0,100);if(env!==undefined)environment=env/100;
   if(typeof p.events?.value==='boolean')events=p.events.value;
   const s=numberProperty(p,'starlight',0,100); if(s!==undefined)starlight=s/100;
@@ -53,6 +57,9 @@ function range(id:string,fn:(v:number)=>void){el<HTMLInputElement>(id).addEventL
 el<HTMLInputElement>('rig-toggle').addEventListener('change',e=>{rigEnabled=(e.target as HTMLInputElement).checked;if(!rigEnabled)fallback();schedule();});
 range('cursor',v=>cursorStrength=v);
 range('environment',v=>environment=v);
+range('nebula-radiance',v=>nebulaRadiance=v);
+range('sky-radiance',v=>skyRadiance=v);
+el<HTMLInputElement>('companion').addEventListener('change',e=>{companion=(e.target as HTMLInputElement).checked;if(rigCanvas.hidden)fallback();schedule();});
 el<HTMLInputElement>('events').addEventListener('change',e=>{events=(e.target as HTMLInputElement).checked;schedule();});
 el<HTMLButtonElement>('meteor').addEventListener('click',()=>{manualMeteor=worldTime;schedule();});
 range('motion',v=>motion=v);range('starlight',v=>starlight=v);range('test',v=>test=v);
@@ -75,7 +82,7 @@ function draw(now:number){
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
   x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
-  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:blinkEnvelope(t),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind});revealRig();}
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:blinkEnvelope(t),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion});revealRig();}
   if(ctx){
     ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.

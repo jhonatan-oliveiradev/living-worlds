@@ -47,6 +47,25 @@
         "value": 65,
         "min": 0,
         "max": 100
+      },
+      "nebulaRadiance": {
+        "text": "Dress nebula radiance",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "skyRadiance": {
+        "text": "Galactic belt radiance",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "companion": {
+        "text": "Sleeping companion",
+        "type": "bool",
+        "value": true
       }
     }
   },

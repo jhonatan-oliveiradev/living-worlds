@@ -3,3 +3,6 @@
 #rig[hidden]{display:none}
 
 #backdrop{position:absolute;inset:-5%;width:110%;height:110%;object-fit:cover;filter:blur(38px) brightness(.34);pointer-events:none}#backdrop[hidden]{display:none}
+
+#companion-fallback{position:absolute;left:817px;top:751px;width:180px;height:90px;pointer-events:none;filter:drop-shadow(0 7px 6px #140e26a0)}#companion-fallback[hidden]{display:none}
+#panel{max-height:calc(100vh - 32px);overflow:auto}

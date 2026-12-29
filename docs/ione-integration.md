@@ -34,3 +34,16 @@ The development server shows controls. Production browser preview: append `?prev
 34 Node tests, TypeScript, both Vite builds, native GLES3 software compilation and seven-frame render passed. This is not native Wallpaper Engine acceptance or an actual GPU benchmark. Current rig uses regional texture deformation and color/geometric masks, not fully separated body and environment layers. No true armillary ring articulation, registered gaze changes, page turn, or 4K art yet. Preserve AION source unchanged.
 
 Next: registered head/gaze and hands/page-turn, separated foreground/sky/armillary/plant layers and physical parallax, final-resolution production art and desktop acceptance.
+
+## Slice 05 — Living Observatory, expanded motion
+Creator feedback: the room needs more visible motion, the galactic belt and dress should feel luminous, the skirt was visibly cut by the table, and a sleeping cat should share the scene.
+
+- The foliage (left hanging vines, right vine, and lilies) now uses spatially and chromatically gated flexible deformation in response to the shared wind; movement tapers near roots.
+- The suspended armillary gently swings around its top attachment; warm metal color limits displacement. The remote ringed world drifts, tilts, and pulses locally. The baked moon remains stationary. These are controlled inverse texture warps on a painted plate; **not** independently extracted objects, so subtle local background movement is still possible.
+- Galactic belt: two animated illumination scales, a diagonal spatial mask and sparse twinkling stars. Architecture remains outside the bright sky mask.
+- Dress: two independently flowing nebular fields, violet color gate, broader fabric regions, and accent star shimmer, with optional audio modulation. Dress nebula radiance and Galactic belt radiance are independent controls (default 85).
+- Corrected tabletop depth: align occlusion to the painted rear edge and let the near cloth panel drape in front of its corner, preserving the skirt silhouette. The tradeoff is a locally authored depth approximation, not a reconstructed 3D table.
+- New original sleeping kitten sprite (512×256 alpha WebP), anchored beside the boots with contact shadow and gentle respiratory deformation; optional Sleeping companion property, static fallback when WebGL is unavailable. The actual master remains separate from runtime art.
+- Preview thumbnail is now rendered from the current shader rather than the original composition.
+
+Verification: 35 Node tests, typecheck, production build, and native software GLES3 ten-frame draw. Verified independent pixel changes for both plant areas, armillary, planet, cat breathing, sky, orb, lantern; verified radiance/companion toggles against the same clock values and unchanged regions, plus off-state invariance. Visual inspection of native GLES3 stills confirmed the cat and continuous skirt edge. Target Windows host and real GPU cost still require creator validation.

@@ -16,6 +16,10 @@ uniform float uEnvironment;
 uniform float uMeteorProgress;
 uniform float uMeteorOpacity;
 uniform float uWind;
+uniform float uNebulaRadiance;
+uniform float uSkyRadiance;
+uniform float uCompanion;
+uniform sampler2D uCat;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -31,9 +35,57 @@ float skyMask(vec2 p,vec3 c){
 }
 float warmMask(vec3 c){return smoothstep(.015,.18,c.r-c.b)*smoothstep(.25,.6,c.r);}
 vec2 rotate2(vec2 p,float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c)*p;}
+// Bounded inverse warps on the painted material, with chroma gates to keep the dome
+// and dark furniture from moving with foliage. No extra full-screen render passes.
+float foliageColor(vec3 c){
+  return smoothstep(-.07,.10,c.r-c.b)*smoothstep(.24,.55,c.r);
+}
+vec3 animatePlate(vec2 p,vec3 base){
+  if(uEnvironment<=0.)return base;
+  float t=uWorldTime;
+  float sway=uEnvironment*(.64*sin(t*.66)+.36*sin(t*1.13+1.0));
+  // Three vine strands; taper movement toward each fixed root.
+  float leftTop=region(p,vec2(61.,37.),vec2(49.,74.));
+  float leftHanging=region(p,vec2(178.-p.y*.22,113.),vec2(51.,132.));
+  float leftLong=region(p,vec2(83.,283.),vec2(36.,160.));
+  float rightVine=region(p,vec2(1800.,111.),vec2(37.,132.));
+  float lilies=region(p,vec2(1765.,356.),vec2(77.,88.));
+  float vines=clamp(leftTop*clamp(p.y/75.,0.,1.)+leftHanging*clamp(p.y/190.,0.,1.)
+    +leftLong*clamp((p.y-120.)/260.,0.,1.)+rightVine*clamp(p.y/210.,0.,1.),0.,1.);
+  float tips=lilies*clamp((445.-p.y)/135.,0.,1.);
+  if(vines+tips>0.){
+    vec2 delta=vec2((vines*(sway*5.+uWind*3.)+tips*(sin(t*.79+1.4)*5.+uWind*2.)),vines*sin(t*.7+p.y*.025)*1.5)*uEnvironment;
+    vec3 sampleColor=texture(uPlate,(p-delta)/uSize).rgb;
+    float leaf=max(foliageColor(base),foliageColor(sampleColor));
+    base=mix(base,sampleColor,leaf*clamp((vines+tips)*1.8,0.,1.));
+  }
+  // Armillary swings from the top attachment; the bead moves with the entire cage.
+  float cage=region(p,vec2(1117.,97.),vec2(150.,145.));
+  if(cage>0.){
+    vec2 pivot=vec2(1115.,-8.);
+    float angle=.044*sin(t*.46)*uEnvironment;
+    vec2 samplePos=pivot+rotate2(p-pivot,-angle);
+    vec3 shifted=texture(uPlate,samplePos/uSize).rgb;
+    float metal=max(smoothstep(-.06,.10,base.r-base.b),smoothstep(-.06,.10,shifted.r-shifted.b));
+    float bead=region(p,vec2(1118.,96.),vec2(23.,23.));
+    base=mix(base,shifted,clamp(max(metal,bead)*cage*1.7,0.,1.));
+  }
+  // Far ringed world moves as a coherent object, without moving the entire sky.
+  vec2 planetCenter=vec2(1651.,106.);
+  float planet=region(p,planetCenter,vec2(85.,36.));
+  if(planet>0.){
+    vec2 orbit=vec2(sin(t*.22)*6.,sin(t*.17+.8)*2.5)*uEnvironment;
+    vec2 samplePos=planetCenter+rotate2(p-planetCenter-orbit,sin(t*.31)*.045*uEnvironment);
+    base=mix(base,texture(uPlate,samplePos/uSize).rgb,planet);
+    float halo=exp(-dot((p-planetCenter-orbit)/vec2(47.,16.),(p-planetCenter-orbit)/vec2(47.,16.)));
+    base+=vec3(.075,.026,.16)*halo*(.58+.42*sin(t*.72))*uEnvironment*uStarlight;
+  }
+  return base;
+}
 vec3 environment(vec2 p,vec3 bg){
   float t=uWorldTime;
   float strength=uEnvironment;
+  bg=animatePlate(p,bg);
   if(strength<=0.)return bg;
   // Keep baked stars, moon and architecture stationary: moving raw painted pixels
   // would create double contours. Instead drift a soft animated nebula light field.
@@ -44,7 +96,18 @@ vec3 environment(vec2 p,vec3 bg){
     float gas=cloud(p/vec2(210.,130.)+vec2(t*.038,-t*.024));
     float wave=smoothstep(.32,.76,gas);
     bg*=1.-safe*(1.-wave)*.09*strength;
+    // The painted galactic belt defines the luminous mask; two flowing noise scales
+    // reveal its structure instead of applying a uniform purple wash.
+    float core=smoothstep(.33,.77,max(bg.r,bg.b*.78))*smoothstep(.035,.22,bg.b-bg.g);
+    float ribbon=exp(-pow((p.y-(.32*p.x-25.))/145.,2.));
+    float stream=cloud(p/vec2(116.,64.)+vec2(-t*.074,t*.036));
+    float rise=smoothstep(.24,.76,stream);
     bg+=vec3(.075,.025,.16)*safe*wave*strength*uStarlight;
+    bg+=mix(vec3(.16,.055,.37),vec3(.29,.16,.43),rise)*safe*core*ribbon*(.22+.78*rise)*uSkyRadiance*strength;
+    // Sparse bright points shimmer in the same sky-only belt.
+    vec2 cell=floor(p/17.);vec2 pos=fract(p/17.)-vec2(hash(cell+3.),hash(cell+21.));
+    float star=exp(-dot(pos,pos)*760.)*step(.87,hash(cell))*pow(.5+.5*sin(t*1.25+hash(cell+8.)*6.283),3.);
+    bg+=vec3(.52,.42,.86)*star*safe*ribbon*uSkyRadiance*strength;
     // A short shooting star behind the dome, with geometric window and colour occlusion.
     if(uMeteorOpacity>0.){
       vec2 head=mix(vec2(270.,105.),vec2(572.,226.),uMeteorProgress);
@@ -56,14 +119,7 @@ vec3 environment(vec2 p,vec3 bg){
       bg+=vec3(.72,.77,1.)*(tail*.8+core)*uMeteorOpacity*sky*strength;
     }
   }
-  // Armillary: a light travels over the real goldwork; the central celestial bead rotates.
-  // Restrict the movement to the bead itself, not its brass cage.
-  vec2 bead=p-vec2(1118.,96.);
-  float beadMask=1.-smoothstep(10.,16.,length(bead));
-  if(beadMask>0.){
-    vec2 rotated=rotate2(bead,t*.24);
-    bg=mix(bg,texture(uPlate,(vec2(1118.,96.)+rotated)/uSize).rgb,beadMask*.85);
-  }
+  // Highlights continue to travel on the now-swaying armillary.
   float arm=region(p,vec2(1119.,91.),vec2(139.,101.));
   float orbit=atan((p.y-91.)/79.,(p.x-1119.)/115.);
   float sweep=pow(.5+.5*cos(orbit-t*.85),14.);
@@ -105,22 +161,29 @@ void main(){
   q.y-=uMotion*sin(uTime*.81+q.x*3.)*.003*pony;
   q.x-=uMotion*uWind*(.004*pony+.002*fringe+.003*hairTip);
   // Flow only along skirt outskirts, avoid legs, book and planted boots.
-  float cloth=region(q,vec2(.70,.78),vec2(.27,.20)) + region(q,vec2(.14,.77),vec2(.13,.18));
-  q.x-=uMotion*cloth*sin(uTime*.66+q.y*8.)*.004;
-  q.y-=uMotion*cloth*sin(uTime*.78+q.x*9.)*.003;
-  q.x-=uMotion*uWind*cloth*.0025;
+  float cloth=clamp(region(q,vec2(.70,.78),vec2(.31,.24)) + region(q,vec2(.14,.77),vec2(.15,.19)),0.,1.);
+  q.x-=uMotion*cloth*sin(uTime*.66+q.y*8.)*.008;
+  q.y-=uMotion*cloth*sin(uTime*.78+q.x*9.)*.005;
+  q.x-=uMotion*uWind*cloth*.004;
   bool inside=all(greaterThanEqual(q,vec2(0)))&&all(lessThanEqual(q,vec2(1)));
   vec4 ink=inside?texture(uIone,q):vec4(0);
   // Blink samples only registered eye area; the rest remains the approved base sprite.
   float eyes=region(q,vec2(.675,.112),vec2(.061,.027));
   if(inside)ink=mix(ink,texture(uBlinkTexture,q),smoothstep(.28,.82,uBlink)*eyes);
-  // Cyan-violet moving light limited by garment colour and spatial mask. Keeps drawn outlines intact.
-  float violet=smoothstep(.025,.16,ink.b-ink.g)*smoothstep(.22,.54,ink.b);
-  float hem=clamp(region(q,vec2(.72,.82),vec2(.25,.16))+region(q,vec2(.14,.81),vec2(.13,.13))+region(q,vec2(.38,.89),vec2(.14,.07)),0.,1.);
-  float gas=cloud(q*vec2(26.,18.)+vec2(sin(uTime*.3)*.7,-uTime*.13));
-  float veil=smoothstep(.37,.78,gas)*hem*violet;
-  vec3 nebula=mix(vec3(.50,.24,.85),vec3(.54,.74,1.),smoothstep(.45,.75,gas));
-  ink.rgb+=nebula*veil*(.12+.17*uAudio)*uStarlight;
+  // Two moving fields, restricted to violet cloth below the waist and away from skin.
+  // Preserve painted folds while bringing out the gold-white star filaments.
+  float violet=smoothstep(.02,.15,ink.b-ink.g)*smoothstep(.035,.16,ink.b-ink.r)*smoothstep(.2,.48,ink.b);
+  float hem=clamp(region(q,vec2(.72,.76),vec2(.30,.26))+region(q,vec2(.14,.79),vec2(.16,.19))+region(q,vec2(.38,.89),vec2(.18,.11)),0.,1.);
+  float gas=cloud(q*vec2(19.,13.)+vec2(sin(uTime*.38)*.75,-uTime*.23));
+  float stream=cloud(q*vec2(41.,27.)+vec2(uTime*.31,-uTime*.17));
+  float veil=smoothstep(.25,.75,gas)*hem*violet;
+  float filament=pow(max(0.,1.-abs(stream-.54)*5.1),3.)*veil;
+  vec3 nebula=mix(vec3(.60,.20,1.),vec3(.38,.70,1.),smoothstep(.38,.76,gas));
+  float radiance=uNebulaRadiance*(.50+.50*uStarlight);
+  ink.rgb+=nebula*veil*(.34+.21*uAudio)*radiance;
+  ink.rgb+=vec3(.44,.25,.65)*filament*(.40+.30*uAudio)*radiance;
+  float existingStar=smoothstep(.78,.99,max(ink.r,ink.b))*smoothstep(.44,.78,ink.g)*hem*violet;
+  ink.rgb+=vec3(.26,.17,.36)*existingStar*pow(.5+.5*sin(uTime*1.9+hash(floor(q*100.))*6.283),3.)*radiance;
   // Stars on tights: enhance actual bright gold pixels rather than painting over skin.
   float legs=region(q,vec2(.35,.60),vec2(.18,.22));
   float gold=smoothstep(.025,.13,ink.r-ink.b)*smoothstep(.73,.94,ink.r)*smoothstep(.60,.83,ink.g);
@@ -130,8 +193,27 @@ void main(){
   float shadow=region(p,vec2(1050.,816.),vec2(225.,26.));
   bg*=1.-.16*shadow;
   vec3 result=mix(bg,ink.rgb,ink.a);
-  // The table is physically in front. Use the clean plate to restore its near edge.
-  float table= smoothstep(1267.,1275.,p.x)*smoothstep(793.-.205*(p.x-1270.),800.-.205*(p.x-1270.),p.y);
+  // The table follows its actual rear edge, not a diagonal crossing the hem.
+  // The near skirt panel is foreground cloth, draped in front of the corner;
+  // preserve its continuous silhouette rather than cutting a straight line through it.
+  float tableEdge=768.-.175*(p.x-1285.);
+  float table=smoothstep(1270.,1285.,p.x)*smoothstep(tableEdge-1.,tableEdge+1.,p.y);
+  float drape=region(p,vec2(1400.,754.),vec2(155.,98.))*smoothstep(.48,.76,uv.y);
+  table*=1.-smoothstep(.12,.52,drape);
   result=mix(result,bg,table);
+  // Companion drawn as an independent alpha sprite after the scenery and character.
+  // Breathing deformation is anchored to the rug, keeping the paws planted.
+  if(uCompanion>.5){
+    vec2 catPos=vec2(817.,751.),catSize=vec2(180.,90.);
+    vec2 catUV=(p-catPos)/catSize;
+    float breathe=sin(uWorldTime*1.35)*.018*uEnvironment*region(catUV,vec2(.62,.44),vec2(.45,.45));
+    catUV.y+=breathe*(1.-catUV.y);
+    float catShadow=region(p,vec2(907.,836.),vec2(89.,16.));
+    result*=1.-catShadow*.22;
+    if(all(greaterThanEqual(catUV,vec2(0.)))&&all(lessThanEqual(catUV,vec2(1.)))){
+      vec4 cat=texture(uCat,catUV);
+      result=mix(result,cat.rgb,cat.a);
+    }
+  }
   outColor=vec4(clamp(result,0.,1.),1.);
 }

@@ -37,14 +37,14 @@ gl('glUseProgram',None,[U])(prog)
 loc=lambda n:gl('glGetUniformLocation',I,[U,S])(prog,n.encode())
 def u1(n,v):gl('glUniform1f',None,[I,F])(loc(n),v)
 def u2(n,a,b):gl('glUniform2f',None,[I,F,F])(loc(n),a,b)
-for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone','ione-seated.webp'),('uBlinkTexture','ione-blink.webp')]):
+for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone','ione-seated.webp'),('uBlinkTexture','ione-blink.webp'),('uCat','companion.webp')]):
  img=Image.open(root/'public/art'/path).convert('RGBA');data=img.tobytes();tex=U()
  gl('glGenTextures',None,[I,C.POINTER(U)])(1,C.byref(tex));gl('glActiveTexture',None,[U])(0x84C0+unit);gl('glBindTexture',None,[U,U])(0x0DE1,tex)
  for k,v in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:gl('glTexParameteri',None,[U,U,I])(0x0DE1,k,v)
  gl('glTexImage2D',None,[U,I,I,I,I,I,U,U,P])(0x0DE1,0,0x1908,img.width,img.height,0,0x1908,0x1401,C.cast(C.c_char_p(data),P))
  gl('glUniform1i',None,[I,I])(loc(name),unit)
 u2('uSize',w,h);gl('glUniform4f',None,[I,F,F,F,F])(loc('uPlacement'),900,105,704,759)
-u1('uMotion',.9);u1('uStarlight',.8);u1('uAudio',.65)
+u1('uMotion',.9);u1('uStarlight',.8);u1('uAudio',.65);u1('uNebulaRadiance',.85);u1('uSkyRadiance',.85);u1('uCompanion',1.)
 vao=U();gl('glGenVertexArrays',None,[I,C.POINTER(U)])(1,C.byref(vao));gl('glBindVertexArray',None,[U])(vao)
 gl('glViewport',None,[I,I,I,I])(0,0,w,h)
 if len(sys.argv)>2 and sys.argv[1]=='--video':
@@ -73,15 +73,33 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  assert gl('glGetError',U,[])()==0
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
+# Render matched baseline and independently disabled controls at the exact same clocks.
+def render_controls(nebula,sky,cat):
+ u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat)
+ gl('glDrawArrays',None,[U,I,I])(4,0,3)
+ data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
+ assert gl('glGetError',U,[])()==0
+ return data.raw
+no_nebula=render_controls(0.,.85,1.)
+no_sky=render_controls(.85,0.,1.)
+no_cat=render_controls(.85,.85,0.)
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
 def changed(a,b,rect):
  x1,y1,x2,y2=rect
  return sum(a[(h-1-y)*w*4+x*4:(h-1-y)*w*4+x*4+3]!=b[(h-1-y)*w*4+x*4:(h-1-y)*w*4+x*4+3] for y in range(y1,y2) for x in range(x1,x2))
-for name,rect in [('sky',(300,90,450,210)),('orb',(1535,560,1644,663)),('lantern',(1663,492,1736,610)),('armillary',(1000,15,1234,186))]:
+for name,rect in [('sky',(300,90,450,210)),('orb',(1535,560,1644,663)),('lantern',(1663,492,1736,610)),('armillary',(1000,15,1234,186)),('left foliage',(55,180,115,410)),('right foliage',(1690,292,1810,415)),('planet',(1590,78,1710,135)),('cat breathing',(850,750,980,840))]:
  n=changed(frames[0],frames[2],rect);assert n>40,(name,n);print(name, n, 'changed pixels')
 # Character and foreground architecture outside localized regions remain pixel-identical.
 assert changed(frames[0],frames[2],(1210,480,1240,500))==0
 assert changed(frames[0],frames[2],(70,490,100,620))==0
 assert changed(frames[6],frames[3],(320,125,500,225))>40
-print('GLES3: shader compiled and linked; seven frames rendered, independent environmental changes and off-state invariance verified; no GL errors.')
+assert changed(frames[2],no_nebula,(1210,570,1480,800))>1000
+assert changed(frames[2],no_nebula,(288,50,590,155))==0
+assert changed(frames[2],no_sky,(288,50,590,155))>1000
+assert changed(frames[2],no_sky,(1210,570,1480,800))==0
+assert changed(frames[2],no_cat,(830,750,990,850))>2000
+assert changed(frames[2],no_cat,(1210,570,1480,800))==0
+# Keep stable architectural and character regions away from the newly animated material.
+print('GLES3: ten frames rendered; localized animation, radiance/companion toggles and off-state invariance verified; no GL errors.')
