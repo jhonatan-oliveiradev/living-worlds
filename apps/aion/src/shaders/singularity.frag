@@ -1,6 +1,8 @@
 uniform sampler2D rays,grain;
 uniform vec2 size,center,mouse;
 uniform float time,radius,infall,heat,emission,tilt,labMode,gravity;
+uniform float roll,background,intensity;
+uniform vec3 primaryColor,secondaryColor,highlightColor,haloColor,dustColor,baseColor,nebulaTone;
 float noise2(vec2 v){return textureLod(grain,(v+.5)/512.,0.).r;}
 float fb(vec2 v){
  float s=0.,w=.5;
@@ -34,7 +36,8 @@ float layer(vec2 dir,float phi,float inc,float b,float side){
  float weight=.5+.5*cos(phase*.5235987756);
  float field=1.18*mix(plasma(a,l,phase2,speed),plasma(a,l,phase,speed),weight);
  float ripple=sin(45.*l+time*1.5+2.*a+field*.8);
- float intensity=exp(field+.13*ripple)*(1.+infall*.85);
+ float strands=sin(126.*l+3.*a+field*1.45);
+ float intensity=exp(field+.13*ripple+.045*strands)*(1.+infall*.85);
  float beam=pow(1.-.48*q.x*sqrt(3./r),3.);
  return intensity*beam*smoothstep(3.,3.65,r)*exp(-2.38*l)*(1.-smoothstep(13.,24.,r));
 }
@@ -125,11 +128,11 @@ float hash21(vec2 p) {
 
 void main(){
  vec2 p=(gl_FragCoord.xy-center)/radius;
- float angle=.32+mouse.x*.045;
+ float angle=.32+mouse.x*.045+roll;
  p=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*p;
  float dist=length(p);vec2 d=dist>.00001 ? p/dist : vec2(0.,-1.);
  float b=dist+dist*(1.-gravity)*.45/(dist*dist+.35);
- float inc=tilt+mouse.y*.055;
+ float inc=clamp(tilt+mouse.y*.055,.045,.94);
  float phi=atan(inc,-d.y*sqrt(1.-inc*inc));
  float h=b-1.;
  vec2 star=p*(1.-gravity*.84/max(b*b,.3))+mouse*.025;
@@ -143,12 +146,22 @@ void main(){
  float light=2.*emission*spark+farDisk*.69+beam*(.064*exp(-abs(h)*5.)+(.79+infall*.65)*exp(-abs(h)*89.)+.24*exp(-abs(h-.055)*42.));
  float veil=1.-exp(-nearDisk*4.);
  light=light*smoothstep(.95,1.008,b)*(1.-veil)+nearDisk*(.69+.63*(1.-smoothstep(.85,1.85,b)));
- vec3 col=vec3(.93,.038,.244)*(1.-exp(-light*1.9))+vec3(.65,.56,.27)*(1.-exp(-light*light*.42))+vec3(.3,.55,.65)*smoothstep(1.6,5.,light);
- col+=vec3(.16,.004,.034)*exp(-abs(h)*1.4)*smoothstep(.78,1.,b)+stars*.55*smoothstep(1.,2.,b);
+ light*=intensity;
+ vec3 col=primaryColor*(1.-exp(-light*1.9))+secondaryColor*(1.-exp(-light*light*.42))+highlightColor*smoothstep(1.6,5.,light);
+ col+=haloColor*exp(-abs(h)*1.4)*smoothstep(.78,1.,b)+stars*.55*smoothstep(1.,2.,b);
  col*=1.-smoothstep(4.7,6.9,b);
  col*=vec3(1.+heat*.15,1.+heat*.48,1.-heat*.55);
  if(labMode<.5 && size.x>size.y) col*=mix(.05+.95*smoothstep(.563,.723,gl_FragCoord.x/size.x),1.,smoothstep(.11,.23,radius/size.x));
- col+=nebula(velocity)*.35*smoothstep(1.18,2.85,b)*(1.-infall);
- gl_FragColor=vec4(vec3(.023,.012,.027)+col,1.);
+ // An aspect-correct sky extends beyond the accretion disk; it is occluded by the
+ // shadow and gently warped near the lens. No external assets or extra draw calls.
+ vec2 sky=(gl_FragCoord.xy-size*.5)/size.y + mouse*.018;
+ sky-=p*radius/size.y*.38*gravity/max(dist*dist,.4);
+ float distant=dust(sky,145.)*.38+dust(sky,290.)*.23;
+ float occlusion=smoothstep(1.05,1.35,b);
+ if(background>0.001){
+   col+=dustColor*distant*background*occlusion;
+   col+=nebula(velocity)*nebulaTone*.35*background*smoothstep(1.18,2.85,b)*(1.-infall*.55);
+ }
+ gl_FragColor=vec4(baseColor+col,1.);
 }
 

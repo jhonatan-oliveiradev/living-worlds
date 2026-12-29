@@ -9,7 +9,7 @@ Read-only inspection of Jhonatan's portfolio at [7005337](https://github.com/jho
 - [singularity.css](https://github.com/jhonatan-oliveiradev/portfolio-2025/blob/70053378887a28e5e08fd176c0cb6229b4aaa362/src/components/singularity.css): site-specific hero composition and fallback.
 - [catalog.ts](https://github.com/jhonatan-oliveiradev/portfolio-2025/blob/70053378887a28e5e08fd176c0cb6229b4aaa362/src/lib/visual-notebook/catalog.ts): identifies approved desktop and phone posters. No poster or music copied in this slice; the renderer is entirely procedural.
 
-The GLSL is preserved from the source commit. The TypeScript renderer adapts the original seeded grain and geodesic generation. Lab mode removes the hero's horizontal darkening; center and radius are derived from the viewport. Scroll, font capture, site-specific overlays, popups, navigation and music are intentionally excluded. The portfolio repository has not been changed.
+In Slice 00 the GLSL was preserved from the source commit; Slice 01 extends it without replacing the geodesic lookup. The TypeScript renderer adapts the original seeded grain and geodesic generation. Lab mode removes the hero's horizontal darkening; center and radius are derived from the viewport. Scroll, font capture, site-specific overlays, popups, navigation and music are intentionally excluded. The portfolio repository has not been changed.
 
 ## Decisions
 
@@ -52,6 +52,11 @@ Open the preview URL with `?preview` for the control panel; without the query th
 | position | Slider | 25–75 | 58 |
 | quality | Combo | eco, balanced, native | balanced |
 | hud | Checkbox | on/off | off |
+| preset | Combo | original, horizon, redshift, amber | original |
+| cinematic | Checkbox | on/off | on |
+| events | Checkbox | on/off | on |
+| background | Slider | 0–100 | 65 |
+| intensity | Slider | 20–150 | 100 |
 
 References: [import](https://docs.wallpaperengine.io/en/web/first/gettingstarted.html), [property listener](https://docs.wallpaperengine.io/en/web/api/propertylistener.html), [user properties](https://docs.wallpaperengine.io/en/web/customization/properties.html).
 
@@ -60,7 +65,7 @@ References: [import](https://docs.wallpaperengine.io/en/web/first/gettingstarted
 - npm run check: TS typecheck, pure unit tests, Vite build.
 - Optional browser smoke test: install Python Playwright and Chromium (`python -m playwright install chromium`), then run `python tooling/smoke-browser.py`. Override executable with CHROMIUM_PATH. Software WebGL is a functional check, not a benchmark.
 - Windows acceptance is still needed: CEF shader compatibility, actual host properties, 4K native GPU load and frame times, pause policy, monitor spanning.
-- Next slice: evaluate the original shader against reference renders, refine background and horizon, add cinematic camera and quality evaluation. Audio response, named presets, rare events and adaptive quality are deferred.
+- Slice 01 adds palette, drift, background and rare-event controls. See [cinematic slice notes](aion-cinematic.md). Audio response, GPU measurements and automatic adaptive quality remain deferred.
 
 ### Recorded results — 2026-12-29
 

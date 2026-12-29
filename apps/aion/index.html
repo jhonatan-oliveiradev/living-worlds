@@ -7,7 +7,12 @@
     <div id="fallback" hidden>AION · WebGL 2 unavailable</div>
     <div id="hud" hidden><span>OBSERVATORY / JO–001</span><strong>AION</strong><span>ARTIFICIAL SINGULARITY · RECORD 2186</span></div>
     <aside id="controls" hidden aria-label="Preview controls">
-      <header><span>Living Worlds / 001</span><strong>AION</strong><small>Renderer preview</small></header>
+      <header><span>Living Worlds / 001</span><strong>AION</strong><small>Cinematic renderer preview</small></header>
+      <label>Color preset <select id="preset"><option value="original">AION Original</option><option value="horizon">Event Horizon</option><option value="redshift">Redshift</option><option value="amber">Amber</option></select></label>
+      <label>Cinematic drift <input id="cinematic" type="checkbox" checked></label>
+      <label>Ambient events <input id="events" type="checkbox" checked></label>
+      <label>Deep space <input id="background" type="range" min="0" max="100" value="65"></label>
+      <label>Disk intensity <input id="intensity" type="range" min="20" max="150" value="100"></label>
       <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="native">Native</option></select></label>
       <label>Accretion speed <input id="speed" type="range" min="0" max="200" value="70"></label>
       <label>Gravity <input id="gravity" type="range" min="65" max="145" value="100"></label>

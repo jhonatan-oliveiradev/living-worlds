@@ -1,8 +1,8 @@
 <div align="center">
 
-# LIVING WORLDS
+<img src="assets/brand/living-worlds-cover.webp" alt="Living Worlds — Beyond the static. Five worlds: AION, The Last Observer, Midnight Protocol, Elysia and Project ZERO." width="100%">
 
-### Beyond the static.
+<sub>Original collection concept artwork · visual development, not final wallpaper renders.</sub>
 
 **A collection of immersive, cinematic, and interactive desktop worlds.**
 
@@ -138,17 +138,17 @@ living-worlds/
 | Phase | Milestone | State |
 | --- | --- | --- |
 | 00 | Creative direction, repository foundation, and technical discovery | Initial implementation |
-| 01 | AION singularity renderer and visual composition | Planned |
-| 02 | Procedural environment and ambient simulation | Planned |
+| 01 | AION singularity renderer and visual composition | Initial implementation |
+| 02 | Procedural environment and ambient simulation | Initial implementation |
 | 03 | Interaction, audio response, and user preferences | Planned |
-| 04 | Cinematic direction and performance tuning | Planned |
+| 04 | Cinematic direction and performance tuning | Initial implementation |
 | 05 | Wallpaper Engine integration and display testing | Planned |
 | 06 | AION preview, packaging, and release preparation | Planned |
 | 07 | Original character production and remaining worlds | Planned |
 
 ### Development status
 
-**Slice 00 — AION development preview.** The first procedural renderer is available to build locally. No Workshop release yet. See [engineering notes and Windows import guide](docs/aion-foundation.md).
+**Slice 01 — Cinematic AION development preview.** Procedural renderer, four color presets, optional cinematic drift, deep-space starfield and rare accretion pulses. No Workshop release yet. See [engineering notes and Windows import guide](docs/aion-foundation.md) and [cinematic slice notes](docs/aion-cinematic.md).
 
 ## Develop AION locally
 

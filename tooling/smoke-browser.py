@@ -35,11 +35,27 @@ with sync_playwright() as p:
     page.goto(entry+"?preview")
     page.wait_for_selector("canvas[data-ready=true]", timeout=45000)
     assert page.locator("#controls").is_visible()
+    before = page.locator("canvas").screenshot()
+    page.locator("#preset").select_option("amber")
+    page.wait_for_timeout(500)
+    after = page.locator("canvas").screenshot()
+    assert before != after, "Amber must change the visible render"
+    page.locator("#preset").select_option("horizon")
+    page.wait_for_timeout(500)
+    assert after != page.locator("canvas").screenshot(), "Horizon must change the visible render"
+    page.evaluate("wallpaperPropertyListener.applyUserProperties({preset:{value:'redshift'},cinematic:{value:false},events:{value:false},background:{value:35},intensity:{value:75}})")
+    assert page.locator("#preset").input_value() == "redshift"
+    assert not page.locator("#cinematic").is_checked()
+    assert not page.locator("#events").is_checked()
+    assert page.locator("#background").input_value() == "35"
+    assert page.locator("#intensity").input_value() == "75"
     page.locator("#hud-toggle").check()
     assert page.locator("#hud").is_visible()
     page.locator("#reset").click()
     assert page.locator("#hud").is_hidden()
+    assert page.locator("#preset").input_value() == "original"
+    assert page.locator("#cinematic").is_checked()
     assert not errs, errs
-    print("PASS: file:// rendering, shader compilation, resize, host properties and preview controls")
+    print("PASS: file:// rendering, shader compilation, resize, host properties, palette rendering and preview controls")
     page.screenshot(path=os.environ.get("AION_SCREENSHOT", str(Path(tempfile.gettempdir()) / "aion-preview.png")))
     browser.close()
