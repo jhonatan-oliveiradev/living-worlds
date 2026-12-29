@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>AION — The Living Singularity</title></head>
+<body>
+  <main id="world" aria-label="AION — The Living Singularity">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div id="fallback" hidden>AION · WebGL 2 unavailable</div>
+    <div id="hud" hidden><span>OBSERVATORY / JO–001</span><strong>AION</strong><span>ARTIFICIAL SINGULARITY · RECORD 2186</span></div>
+    <aside id="controls" hidden aria-label="Preview controls">
+      <header><span>Living Worlds / 001</span><strong>AION</strong><small>Renderer preview</small></header>
+      <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="native">Native</option></select></label>
+      <label>Accretion speed <input id="speed" type="range" min="0" max="200" value="70"></label>
+      <label>Gravity <input id="gravity" type="range" min="65" max="145" value="100"></label>
+      <label>Tilt <input id="tilt" type="range" min="10" max="85" value="16"></label>
+      <label>Temperature <input id="heat" type="range" min="-100" max="100" value="0"></label>
+      <label>Emission <input id="emission" type="range" min="0" max="250" value="100"></label>
+      <label>Size <input id="scale" type="range" min="60" max="150" value="100"></label>
+      <label>Position <input id="position" type="range" min="25" max="75" value="58"></label>
+      <label>Observatory <input id="hud-toggle" type="checkbox"></label>
+      <button id="pause" type="button">Pause</button><button id="reset" type="button">Reset</button>
+      <output id="status" aria-live="polite">Initializing renderer</output>
+    </aside>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

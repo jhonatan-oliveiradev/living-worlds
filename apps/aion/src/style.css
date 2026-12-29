@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body, #world { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #060307; color: #f2e7eb; font: 12px/1.5 ui-monospace, Consolas, monospace; }
+#sky { display: block; width: 100%; height: 100%; }
+#hud { position: absolute; right: 4%; bottom: 5%; display: grid; text-align: right; gap: 4px; letter-spacing: .14em; pointer-events: none; color: #e8b4c6; }
+#hud strong { font: 300 clamp(34px, 4vw, 72px)/1 Georgia, serif; letter-spacing: .18em; color: #fbe5ee; }
+#fallback { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 58% 50%, #160611, #060307 45%); color: #b990a3; }
+#controls { position: absolute; left: 24px; top: 24px; width: min(280px, calc(100% - 48px)); max-height: calc(100% - 48px); overflow: auto; background: #100c15e8; border: 1px solid #70526366; padding: 20px; border-radius: 14px; backdrop-filter: blur(18px); }
+#controls header { display: grid; gap: 2px; margin-bottom: 20px; }
+#controls header strong { font: 300 32px/1.1 Georgia, serif; letter-spacing: .15em; }
+#controls header span, #controls small, #status { color: #bc9cab; }
+#controls label { display: grid; gap: 3px; margin-bottom: 12px; }
+#controls label:has(input[type=checkbox]) { display: flex; justify-content: space-between; }
+input { width: 100%; accent-color: #df739d; }
+input[type=checkbox] { width: auto; }
+button, select { color: inherit; background: #201625; border: 1px solid #70526388; padding: 7px 10px; border-radius: 5px; font: inherit; }
+button { cursor: pointer; margin-right: 8px; }
+#status { display: block; margin-top: 12px; }

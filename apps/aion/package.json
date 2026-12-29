@@ -1,0 +1,1 @@
+{"name":"@living-worlds/aion","version":"0.0.1","private":true,"type":"module","scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","preview":"vite preview --host 127.0.0.1"},"dependencies":{"three":"0.179.1","@living-worlds/core":"0.0.1","@living-worlds/wallpaper-bridge":"0.0.1"},"devDependencies":{"@types/three":"0.179.0","vite":"7.2.2"}}

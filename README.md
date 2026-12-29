@@ -137,7 +137,7 @@ living-worlds/
 
 | Phase | Milestone | State |
 | --- | --- | --- |
-| 00 | Creative direction, repository foundation, and technical discovery | Planned |
+| 00 | Creative direction, repository foundation, and technical discovery | Initial implementation |
 | 01 | AION singularity renderer and visual composition | Planned |
 | 02 | Procedural environment and ambient simulation | Planned |
 | 03 | Interaction, audio response, and user preferences | Planned |
@@ -148,7 +148,18 @@ living-worlds/
 
 ### Development status
 
-**Pre-production / repository initialization.** This README defines the creative and engineering intent. There is no downloadable wallpaper build yet. Implementation progress and tested functionality will be tracked as the project advances.
+**Slice 00 — AION development preview.** The first procedural renderer is available to build locally. No Workshop release yet. See [engineering notes and Windows import guide](docs/aion-foundation.md).
+
+## Develop AION locally
+
+```sh
+npm ci
+npm run dev
+npm run check
+npm run preview
+```
+
+Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. Windows Wallpaper Engine acceptance and GPU profiling are still pending.
 
 ## Art & quality principles
 
@@ -179,3 +190,4 @@ Artwork, sound, third-party libraries, and asset licenses will be credited along
 *Beyond the static.*
 
 </div>
+

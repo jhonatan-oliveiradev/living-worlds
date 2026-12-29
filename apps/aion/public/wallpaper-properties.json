@@ -1,0 +1,11 @@
+{
+  "speed": { "type": "slider", "text": "Accretion speed", "min": 0, "max": 200, "value": 70, "order": 0 },
+  "gravity": { "type": "slider", "text": "Gravity", "min": 65, "max": 145, "value": 100, "order": 1 },
+  "tilt": { "type": "slider", "text": "Tilt", "min": 10, "max": 85, "value": 16, "order": 2 },
+  "heat": { "type": "slider", "text": "Temperature", "min": -100, "max": 100, "value": 0, "order": 3 },
+  "emission": { "type": "slider", "text": "Emission", "min": 0, "max": 250, "value": 100, "order": 4 },
+  "scale": { "type": "slider", "text": "Size", "min": 60, "max": 150, "value": 100, "order": 5 },
+  "position": { "type": "slider", "text": "Position", "min": 25, "max": 75, "value": 58, "order": 6 },
+  "quality": { "type": "combo", "text": "Quality", "value": "balanced", "order": 7, "options": [{"label":"Eco","value":"eco"},{"label":"Balanced","value":"balanced"},{"label":"Native","value":"native"}] },
+  "hud": { "type": "bool", "text": "Observatory", "value": false, "order": 8 }
+}
