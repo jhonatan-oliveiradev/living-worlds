@@ -180,5 +180,33 @@
     "text": "Audio response",
     "value": false,
     "order": 19
+  },
+  "phenomena": {
+    "type": "combo",
+    "text": "Cosmic phenomena",
+    "value": "off",
+    "order": 20,
+    "options": [
+      {
+        "label": "Off",
+        "value": "off"
+      },
+      {
+        "label": "Tidal streams & echoes",
+        "value": "ambient"
+      },
+      {
+        "label": "All phenomena",
+        "value": "full"
+      }
+    ]
+  },
+  "phenomenaIntensity": {
+    "type": "slider",
+    "text": "Phenomena intensity",
+    "min": 0,
+    "max": 100,
+    "value": 65,
+    "order": 21
   }
 }

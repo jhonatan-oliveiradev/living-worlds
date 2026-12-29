@@ -72,6 +72,24 @@ with sync_playwright() as p:
     assert not errs, errs
     print("PASS: file:// rendering, shader compilation, resize, host properties, palette rendering and preview controls")
     page.screenshot(path=os.environ.get("AION_SCREENSHOT", str(Path(tempfile.gettempdir()) / "aion-preview.png")))
+    # Preview each rare event at its peak with motion paused. Hide DOM overlays
+    # so only shader pixels count in the comparisons.
+    page.evaluate("wallpaperPropertyListener.applyUserProperties({phenomena:{value:'full'},phenomenaIntensity:{value:100},hud:{value:true},speed:{value:0},cinematic:{value:false}})")
+    page.wait_for_timeout(350)
+    hidden_style=page.add_style_tag(content="#controls,#hud { visibility:hidden !important; }")
+    quiet=page.locator("canvas").screenshot()
+    for event in ["Tidal stream","Bipolar outflow","Lensing echo"]:
+        page.evaluate("document.querySelector('#preview-event').click()")
+        page.wait_for_function("name=>document.querySelector('#hud-event').textContent===name",arg=event)
+        fraction=changed_fraction(quiet,page.locator("canvas").screenshot())
+        assert fraction > .001, f"{event} failed to change visible shader pixels: {fraction:.3%}"
+        print(f"PASS: {event} actual shader pixels changed {fraction:.1%}")
+    page.evaluate("wallpaperPropertyListener.applyUserProperties({phenomena:{value:'off'}})")
+    page.wait_for_function("document.querySelector('#hud-event').textContent==='Quiescent'")
+    assert changed_fraction(quiet,page.locator("canvas").screenshot()) < .001
+    hidden_style.evaluate("(el)=>el.remove()")
+    assert not errs, errs
+    print("PASS: observatory telemetry and optional phenomena return to baseline")
     # A desktop host may forward only legacy MouseEvents. Instrument actual GL
     # draw calls before load to test a live loop, rather than only screenshots.
     live = browser.new_page(viewport={"width": 640, "height": 360}, reduced_motion="no-preference")
@@ -167,4 +185,14 @@ with sync_playwright() as p:
     live.wait_for_function("Number(document.querySelector('#diagnostics-panel').value.match(/Focus: (\\d+)/)?.[1]) >= 2")
     assert not errs, errs
     print("PASS: focus transition and 250 ms stall do not jump shader time")
+    if os.environ.get("AION_RELEASE_PATH"):
+        release=browser.new_page(viewport={"width":1280,"height":720},reduced_motion="reduce")
+        release.on("pageerror",lambda err: errs.append(str(err)))
+        release.on("console",lambda msg: errs.append(msg.text) if msg.type=="error" else None)
+        release.goto((Path(os.environ["AION_RELEASE_PATH"])/"index.html").resolve().as_uri())
+        release.wait_for_selector("canvas[data-ready=true]",timeout=45000)
+        assert release.locator("#fallback").is_hidden()
+        assert release.locator("#controls").is_hidden()
+        assert not errs, errs
+        print("PASS: clean release package renders offline")
     browser.close()

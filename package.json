@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tooling/*.test.ts",
     "check": "npm run typecheck && npm test && npm run build",
-    "wallpaper:sync": "node tooling/sync-wallpaper.mjs"
+    "wallpaper:sync": "node tooling/sync-wallpaper.mjs",
+    "wallpaper:package": "npm run build && node tooling/package-wallpaper.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3",

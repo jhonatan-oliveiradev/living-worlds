@@ -4,6 +4,8 @@ uniform float time,radius,infall,heat,emission,tilt,labMode,gravity;
 uniform float roll,background,intensity,exposure,cursorField,audioPulse;
 uniform vec3 audioBands;
 uniform vec2 cursorPoint;
+uniform vec4 phenomena;
+uniform float phenomenonTime;
 vec2 cursorWarp(vec2 p){
  vec2 delta=p-cursorPoint*.5*vec2(size.x/size.y,1.);
  return delta*cursorField*.65*exp(-dot(delta,delta)*12.);
@@ -184,6 +186,27 @@ void main(){
  if(background>0.001){
    col+=dustColor*distant*background*occlusion*(1.+touch*.85);
    col+=nebula(velocity)*nebulaTone*.35*background*smoothstep(1.18,2.85,b)*(1.-infall*.55);
+ }
+ // Optional artistic transients, composited outside the shadow. No additional render pass.
+ if(phenomena.x>0.001){
+   float rr=max(1.,b);
+   float trailAngle=atan(p.y,p.x)+2.8*log(rr)+phenomenonTime*.095;
+   float stream=pow(max(0.,cos(trailAngle)),24.)+.25*pow(max(0.,cos(trailAngle+2.4)),15.);
+   float taper=smoothstep(1.18,1.75,b)*(1.-smoothstep(4.3,5.5,b));
+   col+=phenomena.x*stream*taper*(primaryColor*.33+highlightColor*.075);
+ }
+ if(phenomena.y>0.001){
+   float axial=abs(p.y), width=.032+.032*axial;
+   float beamCore=exp(-pow(p.x/max(width,.001),2.));
+   float sheath=exp(-pow(p.x/max(width*4.5,.001),2.));
+   float extent=smoothstep(1.22,1.8,axial)*(1.-smoothstep(3.9,6.0,axial))*occlusion;
+   float flow=.88+.12*sin(axial*8.-phenomenonTime*2.2);
+   col+=phenomena.y*extent*(beamCore*flow*highlightColor*.55+sheath*primaryColor*.19);
+ }
+ if(phenomena.z>0.001){
+   float front=1.30+phenomena.w*3.0;
+   float echo=exp(-abs(b-front)*12.)+.36*exp(-abs(b-front+.22)*8.);
+   col+=phenomena.z*echo*occlusion*(1.-smoothstep(4.1,5.2,b))*haloColor*.65;
  }
  vec3 result=baseColor+col;
  // Identity at 100%, bounded highlight compression for other exposures.

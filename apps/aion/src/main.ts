@@ -5,6 +5,7 @@ import { AudioEnvelope } from './audio';
 import { grainTexture, geodesics } from './geodesics';
 import { defaults, applyProperties, type Settings } from './settings';
 import { cinematicPose, cosmicPulse } from './cinematic';
+import { cosmicPhenomena, previewPhenomenonTime } from './phenomena';
 import { palettes } from './palette';
 import { pointerTarget, cursorOffset } from './interaction';
 import fragmentShader from './shaders/singularity.frag?raw';
@@ -25,6 +26,8 @@ let resources: { scene: T.Scene; camera: T.Camera; geometry: T.PlaneGeometry; ma
 let hostPaused = false, localPaused = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dirty = true, contextLost = false, shaderFailed = false, disposed = false, frame = 0, time = 0, activeTime = 0;
 const clock = new FrameClock();
+let phenomenaTime = 0;
+let phenomenon = cosmicPhenomena(0, defaults.phenomena, 0);
 let frameInterval = 0, peakInterval = 0, frameGaps = 0, focusSignals = 0, visibilitySignals = 0;
 const mouse = new T.Vector2(), target = new T.Vector2(), velocity = new T.Vector2(), shaderMouse = new T.Vector2();
 const audio = new AudioEnvelope(), adaptive = new AdaptiveQuality();
@@ -39,6 +42,7 @@ let baseRadius = 1;
 const U = {
   grain: { value: null as T.DataTexture | null }, rays: { value: null as T.DataTexture | null },
   size: { value: new T.Vector2() }, center: { value: new T.Vector2() }, mouse: { value: shaderMouse }, velocity: { value: velocity },
+  phenomena: { value: new T.Vector4() }, phenomenonTime: { value: 0 },
   audioBands: { value: new T.Vector3() }, audioPulse: { value: 0 }, exposure: { value: 1 }, cursorField: { value: 0 }, cursorPoint: { value: mouse },
   radius: { value: 1 }, time: { value: 0 }, infall: { value: 0 }, heat: { value: 0 }, emission: { value: 1 },
   tilt: { value: .16 }, labMode: { value: 1 }, gravity: { value: 1 },
@@ -51,18 +55,20 @@ function setSettings(next: Settings) {
   const layoutChanged = next.quality !== settings.quality || next.scale !== settings.scale || next.position !== settings.position || next.fps !== settings.fps;
   if (next.quality !== settings.quality || next.fps !== settings.fps) { adaptive.reset(true); clock.reset(); }
   if (!next.audio || !settings.audio) audio.reset();
+  if (next.phenomena !== settings.phenomena) phenomenaTime = 0;
   settings = next; hud.hidden = !settings.hud; diagnostics.hidden = !settings.diagnostics; updateDiagnostics(); dirty = true;
   if (renderer && !contextLost && !shaderFailed && layoutChanged) resize();
   else schedule();
   syncControls();
 }
 function syncControls() {
-  for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField'] as const) {
+  for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField','phenomena','phenomenaIntensity'] as const) {
     const el = document.getElementById(key) as HTMLInputElement | HTMLSelectElement;
     el.value = String(settings[key]);
   }
   (document.getElementById('hud-toggle') as HTMLInputElement).checked = settings.hud;
   for (const key of ['cinematic','events','diagnostics','audio'] as const) (document.getElementById(key) as HTMLInputElement).checked = settings[key];
+  (document.getElementById('preview-event') as HTMLButtonElement).disabled = settings.phenomena === 'off';
   document.getElementById('pause')!.textContent = localPaused ? 'Play' : 'Pause';
 }
 const unbind = bindWallpaperHost({
@@ -91,6 +97,12 @@ function resize() {
   dirty = true; schedule();
 }
 function updateDiagnostics() {
+  if (settings.hud) {
+    document.getElementById('hud-event')!.textContent = phenomenon.name;
+    document.getElementById('hud-energy')!.textContent = U.infall.value > .15 ? 'Elevated' : 'Nominal';
+    document.getElementById('hud-audio')!.textContent = !settings.audio ? 'Off' : audioBinding.available ? (U.audioBands.value.length() > .05 ? 'Active' : 'Standby') : 'Unavailable';
+    document.getElementById('hud-time')!.textContent = String(Math.floor(activeTime/60)).padStart(2,'0') + ':' + String(Math.floor(activeTime%60)).padStart(2,'0');
+  }
   if (!settings.diagnostics) return;
   diagnostics.value = 'AION · Runtime diagnostics\n' + 
     'Mouse: ' + mouseEvents + ' · Pointer: ' + pointerEvents + '\n' +
@@ -124,9 +136,13 @@ function draw(now: number) {
   if (!localPaused) {
     time += dt * settings.speed / 100;
     activeTime += dt;
+    if (settings.phenomena !== 'off') phenomenaTime += dt;
     velocity.copy(target).sub(mouse).multiplyScalar(.18 * settings.cursor / 100);
     mouse.lerp(target, 1 - Math.exp(-dt * 5));
   } else velocity.set(0, 0);
+  phenomenon = cosmicPhenomena(phenomenaTime, settings.phenomena, settings.phenomenaIntensity/100);
+  U.phenomena.value.set(phenomenon.stream, phenomenon.jet, phenomenon.echo, phenomenon.echoProgress);
+  U.phenomenonTime.value = phenomenaTime % 300;
   // Camera and environmental events use active time independent of plasma speed.
   const pose = cinematicPose(activeTime, settings.cinematic);
   const parallax = cursorOffset(mouse.x, mouse.y, settings.cursor);
@@ -205,16 +221,20 @@ function onCursor(e: MouseEvent) {
 }
 window.addEventListener('mousemove', onCursor, { ...opts, capture: true, passive: true });
 window.addEventListener('pointermove', onCursor, { ...opts, capture: true, passive: true });
-for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField'] as const) {
+for (const key of ['speed','gravity','tilt','heat','emission','scale','position','quality','preset','background','intensity','cursor','exposure','audioStrength','cursorField','phenomena','phenomenaIntensity'] as const) {
   const el = document.getElementById(key) as HTMLInputElement | HTMLSelectElement;
-  el.addEventListener('input', () => setSettings(applyProperties(settings, { [key]: { value: (key === 'quality' || key === 'preset') ? el.value : Number(el.value) } })), opts);
+  el.addEventListener('input', () => setSettings(applyProperties(settings, { [key]: { value: (key === 'quality' || key === 'preset' || key === 'phenomena') ? el.value : Number(el.value) } })), opts);
 }
 for (const key of ['cinematic','events','diagnostics','audio'] as const) {
   document.getElementById(key)!.addEventListener('change', e => setSettings(applyProperties(settings, { [key]: { value: (e.target as HTMLInputElement).checked } })), opts);
 }
 document.getElementById('hud-toggle')!.addEventListener('change', e => setSettings({ ...settings, hud: (e.target as HTMLInputElement).checked }), opts);
 document.getElementById('pause')!.addEventListener('click', () => { localPaused = !localPaused; clock.reset(); audio.reset(); adaptive.reset(); dirty = true; syncControls(); updateDiagnostics(); schedule(); }, opts);
-document.getElementById('reset')!.addEventListener('click', () => { activeTime = 0; time = 0; audio.reset(); adaptive.reset(true); mouse.set(0,0); target.set(0,0); setSettings({ ...defaults, fps: settings.fps }); }, opts);
+document.getElementById('preview-event')!.addEventListener('click', () => {
+  if (!preview || settings.phenomena === 'off') return;
+  phenomenaTime = previewPhenomenonTime(settings.phenomena, phenomenaTime); dirty = true; schedule();
+}, opts);
+document.getElementById('reset')!.addEventListener('click', () => { activeTime = 0; time = 0; phenomenaTime = 0; audio.reset(); adaptive.reset(true); mouse.set(0,0); target.set(0,0); setSettings({ ...defaults, fps: settings.fps }); }, opts);
 function dispose() {
   disposed = true; cancelAnimationFrame(frame); events.abort(); unbind(); audioBinding.dispose();
   resources?.material.dispose(); resources?.geometry.dispose(); resources?.grain.dispose(); resources?.rays.dispose(); renderer?.dispose();

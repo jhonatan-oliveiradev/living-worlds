@@ -5,13 +5,26 @@
   <main id="world" aria-label="AION — The Living Singularity">
     <canvas id="sky" aria-hidden="true"></canvas>
     <div id="fallback" hidden>AION · WebGL 2 unavailable</div>
-    <div id="hud" hidden><span>OBSERVATORY / JO–001</span><strong>AION</strong><span>ARTIFICIAL SINGULARITY · RECORD 2186</span></div>
+    <section id="hud" hidden aria-label="Fictional observatory telemetry">
+      <div class="hud-eyebrow"><i></i> DEEP SPACE / OBSERVATORY</div>
+      <div class="hud-title"><strong>AION</strong><span>JO–001</span></div>
+      <p class="hud-record">ARTIFICIAL SINGULARITY · ARCHIVE 2186</p>
+      <div class="hud-data">
+        <div><span>PHENOMENON</span><b id="hud-event">Quiescent</b></div>
+        <div><span>ACCRETION</span><b id="hud-energy">Nominal</b></div>
+        <div><span>RESONANCE</span><b id="hud-audio">Offline</b></div>
+      </div>
+      <div class="hud-foot"><span>SIMULATED TELEMETRY</span><span id="hud-time">00:00</span></div>
+    </section>
     <output id="diagnostics-panel" hidden aria-label="Runtime diagnostics"></output>
     <aside id="controls" hidden aria-label="Preview controls">
       <header><span>Living Worlds / 001</span><strong>AION</strong><small>Cinematic renderer preview</small></header>
       <label>Color preset <select id="preset"><option value="original">AION Original</option><option value="horizon">Event Horizon</option><option value="redshift">Redshift</option><option value="amber">Amber</option></select></label>
       <label>Cinematic drift <input id="cinematic" type="checkbox" checked></label>
       <label>Ambient events <input id="events" type="checkbox" checked></label>
+      <label>Cosmic phenomena <select id="phenomena"><option value="off">Off</option><option value="ambient">Tidal streams &amp; echoes</option><option value="full">All phenomena</option></select></label>
+      <label>Phenomena intensity <input id="phenomenaIntensity" type="range" min="0" max="100" value="65"></label>
+      <button id="preview-event" type="button">Preview next phenomenon</button>
       <label>Deep space <input id="background" type="range" min="0" max="100" value="65"></label>
       <label>Disk intensity <input id="intensity" type="range" min="20" max="150" value="100"></label>
       <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="adaptive">Adaptive</option><option value="native">Native</option></select></label>
