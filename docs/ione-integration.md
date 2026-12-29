@@ -113,3 +113,42 @@ Verification for slices 07–08: 40 Node tests, TypeScript and Vite production b
 - **Framing**: Auto on 16:9 slightly favors the occupied right side and uses movement-safe overscan, preserving Ione and boots. Wider-than-art (including 21:9 and 32:9) or portrait displays fit the entire illustration, extending the existing blurred, dimmed backdrop with a short 2% edge blend. Full artwork forces fit; Fill display forces cover and can intentionally crop the top/bottom on ultrawide. No stretch, generated side artwork, or hidden crop in Auto wide mode. Cursor starlight stays in art space; whole-scene drift is restricted to safe margins and disabled in fit.
 - **Runtime diagnostics** (host opt-in, preview always reports resolution): current render dimensions, quality/Adaptive level, observed frame cadence versus host FPS cap, framing and audio packet count. FPS is estimated from actual frame intervals, not a GPU utilization metric. Pause, visibility and context restoration reset the adaptive warmup; desktop/game pause remains controlled by Wallpaper Engine.
 - Verification: 52 passing Node tests, TypeScript and Vite production build. Software GLES3 48-frame regression and six-size render test (1817 × 866, 1259 × 600, 2099 × 1000, 4622 × 2203, 4531 × 2160, 3021 × 1440); normalized mean RGB delta across sizes < 0.75/255. Prior same-resolution frames compared exactly. The optional Chromium smoke now includes quality, framing and diagnostics; browser executable remains unavailable in this environment. Test actual Windows GPU utilization and pause/resume before release; software rendering timings are not a desktop performance benchmark.
+
+## Slice 14 — Release candidate and editor acceptance
+
+The first IONE release candidate is **0.1.0-rc.1**. It uses the existing approved observatory preview; the preview is a landscape JPEG, not a newly commissioned square Workshop cover. The clean release includes only the compiled entry, referenced bundle, six art textures, thumbnail and project metadata (10 files, about 2.35 MB). No source tree, node_modules, backup files or previous bundles are included. All 17 IONE properties are installed and native audio processing is enabled; nothing is published automatically.
+
+### Windows / WSL import
+
+Run from the repository on the IONE feature branch:
+
+```bash
+git pull --ff-only
+npm run wallpaper:package:ione
+RELEASE="$(node --input-type=module -e 'import {packageIone} from "./tooling/ione-release.mjs"; console.log(await packageIone())')"
+wslpath -w "$RELEASE/index.html"
+```
+
+Copy the printed Windows entrypoint. Open Wallpaper Engine → Wallpaper Editor → Create Wallpaper (or File → New) and select that `index.html`, not the repository or the dev-server URL. Name the project **IONE — The Last Observer | Living Worlds**. The editor imports the files into its own project folder and may generate its own `project.json`. Use Edit → Open in Explorer to find the copied folder inside `wallpaper_engine/projects/myprojects`. Close the editor before synchronizing.
+
+In the same WSL terminal (keep the RELEASE variable):
+
+```bash
+read -r WINPATH
+# paste the Windows path of the imported IONE project directory and press Enter
+PROJECT="$(wslpath -u "$WINPATH")"
+npm run wallpaper:sync:ione -- "$PROJECT" "$RELEASE"
+npm run wallpaper:verify:ione -- "$PROJECT" "$RELEASE"
+```
+
+These commands intentionally reject the AION project and the release/dist source. Synchronization installs the verified release payload, preserves existing Workshop ID, editor metadata, compatible custom property values and unrelated files, and stores a backup of managed files in `release/.ione-editor-backups/` (outside the upload folder). An older hashed bundle referenced by the prior editor entrypoint is removed only after backup. Verification compares all required non-metadata files byte-for-byte and checks the installed metadata schema, retaining valid host values. Additional editor files are reported for review; they are not blindly deleted. If using PowerShell instead, pass actual Windows paths to the same npm scripts without wslpath.
+
+### Desktop release gate (manual)
+
+- Open the imported IONE project again and apply it to the desktop. Confirm the preview thumbnail and 17 IONE properties; **Balanced / Auto** recommended initially.
+- Enable Runtime diagnostics, inspect render dimensions and observed FPS. Measure GPU in Windows Task Manager in Balanced, Eco, Adaptive, Native (only if stable), and after opening a game. Wallpaper Engine global performance rules should pause the wallpaper for fullscreen applications/games as desired.
+- Verify real native audio packets with system audio, cursor starlight on desktop, head/neck and page animation, sleeping companion, dress radiance, cosmic lighting, and focus/pause transitions. Test your ultrawide in Auto and Fill (Fill deliberately crops). Do not publish if the fallback art is active instead of WebGL or if focus transitions cause visible glitches.
+- Verify package again after editor adjustments; review any extra files. For the publishing form use the provided title and description, existing thumbnail (or capture a new in-editor preview if desired), appropriate genre/age rating, and the intended visibility. Actual rating, visibility and publishing remain author decisions. Consider Private/Friends-only first for desktop acceptance; change Public only after approval.
+- Web wallpaper is a desktop experience; the current Wallpaper Engine documentation says Web wallpapers cannot be sent to Android. Native 4K source artwork is not claimed.
+
+Validation: 55 passing Node tests, TypeScript and Vite build. Actual RC generated and the sync/verify flow exercised against a simulated editor copy with editor-generated metadata; tests also cover deterministic packaging, tamper rejection, preserved custom values, stale referenced asset backup and rejection of AION/source folders/symlinks. Windows host/import and Workshop moderation remain pending. Official import reference: https://docs.wallpaperengine.io/en/web/first/gettingstarted.html
