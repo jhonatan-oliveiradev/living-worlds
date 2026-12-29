@@ -65,6 +65,17 @@ with sync_playwright() as p:
     live.on("console", lambda msg: errs.append(msg.text) if msg.type == "error" else None)
     live.add_init_script("""window.drawCalls=0;
       window.audioRegistrations=0;
+      window.timeUniforms=[];
+      const names=new WeakMap();
+      const locate=WebGL2RenderingContext.prototype.getUniformLocation;
+      WebGL2RenderingContext.prototype.getUniformLocation=function(program,name){
+        const location=locate.call(this,program,name);if(location) names.set(location,name);return location;
+      };
+      const uniform=WebGL2RenderingContext.prototype.uniform1f;
+      WebGL2RenderingContext.prototype.uniform1f=function(location,value){
+        if(names.get(location)==='time') window.timeUniforms.push(value);
+        return uniform.call(this,location,value);
+      };
       window.wallpaperRegisterAudioListener=fn=>{window.audioRegistrations++;window.injectAudio=fn;};
       for(const key of ['drawArrays','drawElements']) {
         const original=WebGL2RenderingContext.prototype[key];
@@ -116,4 +127,20 @@ with sync_playwright() as p:
     assert "signals: 2" in live.locator("#diagnostics-panel").text_content()
     assert not errs, errs
     print("PASS: mouse-only desktop input, rendered parallax, host pause cancels GL draws, deferred resize and resume")
+    # Exercise a compositor-like stall without actually moving the cursor.
+    live.evaluate("wallpaperPropertyListener.applyUserProperties({speed:{value:100},quality:{value:'balanced'}})")
+    live.wait_for_function("window.timeUniforms.length > 2")
+    mark = live.evaluate("""() => {
+      const mark=window.timeUniforms.length;
+      window.dispatchEvent(new Event('blur'));
+      const until=performance.now()+250; while(performance.now()<until){}
+      window.dispatchEvent(new Event('focus'));
+      return mark;
+    }""")
+    live.wait_for_function("n=>window.timeUniforms.length>n",arg=mark)
+    step = live.evaluate("n=>window.timeUniforms[n]-window.timeUniforms[n-1]",mark)
+    assert 0 < step <= .034, f"Simulation jumped after main-thread stall: {step}"
+    live.wait_for_function("Number(document.querySelector('#diagnostics-panel').value.match(/Focus: (\\d+)/)?.[1]) >= 2")
+    assert not errs, errs
+    print("PASS: focus transition and 250 ms stall do not jump shader time")
     browser.close()

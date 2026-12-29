@@ -39,3 +39,27 @@ test('AION settings merge changed fields without losing existing values', async 
   assert.equal(next.heat, defaults.heat); assert.equal(next.hud, true);
   assert.equal(defaults.speed, 70);
 });
+
+test('phase-aligned deadline avoids refresh-rate division and caps average draws', async () => {
+  const { FrameClock } = await import('../packages/core/src/index.ts');
+  for (const refresh of [60, 75, 90, 120, 144, 165, 240]) {
+    for (const fps of [30, 60, 120]) {
+      const clock = new FrameClock();
+      let draws = 0;
+      for (let i = 0; i < refresh * 10; i++) if (clock.tick(i * 1000 / refresh, fps)) draws++;
+      assert.ok(Math.abs(draws - Math.min(refresh, fps) * 10) <= 2, refresh + ' Hz / ' + fps + ' FPS: ' + draws);
+    }
+  }
+});
+test('clock limits simulation jumps after compositor stalls and never catches up in bursts', async () => {
+  const { FrameClock } = await import('../packages/core/src/index.ts');
+  const clock = new FrameClock();
+  assert.deepEqual(clock.tick(0,60),{interval:0,dt:0,gap:false});
+  assert.equal(clock.tick(8,60),undefined);
+  assert.ok(Math.abs(clock.tick(1000/60,60)!.dt - 1/60) < 1e-8);
+  const gap=clock.tick(320,60)!;
+  assert.equal(gap.gap,true); assert.ok(gap.interval>300); assert.ok(gap.dt <= 1/60 + 1e-8);
+  assert.equal(clock.tick(320,60),undefined);
+  clock.reset();
+  assert.deepEqual(clock.tick(5000,60),{interval:0,dt:0,gap:false});
+});

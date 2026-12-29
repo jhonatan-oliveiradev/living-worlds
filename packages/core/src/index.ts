@@ -17,3 +17,4 @@ export function frameDue(now: number, last: number, fps: number) {
   return now - last >= 1000 / clamp(fps, 1, 120) - .8;
 }
 export { AdaptiveQuality, adaptiveBudgets } from './adaptive.ts';
+export { FrameClock } from './frame-clock.ts';
