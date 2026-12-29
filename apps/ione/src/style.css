@@ -6,3 +6,4 @@
 
 #companion-fallback{position:absolute;left:817px;top:751px;width:180px;height:90px;pointer-events:none;filter:drop-shadow(0 7px 6px #140e26a0)}#companion-fallback[hidden]{display:none}
 #panel{max-height:calc(100vh - 32px);overflow:auto}
+#panel select{max-width:132px;min-width:0;background:#342848;color:inherit;border:1px solid #9b85bd66;border-radius:6px;padding:5px;font:inherit}

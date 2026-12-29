@@ -27,6 +27,9 @@ uniform float uPageProgress;
 uniform float uPageGrip;
 uniform float uCatEar;
 uniform float uCatTail;
+uniform float uCosmicKind;
+uniform float uCosmicProgress;
+uniform float uCosmicOpacity;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -89,6 +92,68 @@ vec3 animatePlate(vec2 p,vec3 base){
   }
   return base;
 }
+float segmentDistance(vec2 p,vec2 a,vec2 b){
+  vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
+}
+vec3 cosmicSky(vec2 p,vec3 bg,float sky){
+  float k=uCosmicKind,pr=uCosmicProgress,amount=uCosmicOpacity*uEnvironment;
+  if(amount<=0.||sky<=.001)return bg;
+  if(k<1.5){
+    // An irregular shower of separate trajectories, with small offset lifetimes.
+    for(int i=0;i<7;i++){
+      float f=float(i),seed=hash(vec2(f,8.));
+      float t=(pr-.08*f)*2.9;
+      if(t<=0.||t>=1.)continue;
+      vec2 start=vec2(160.+f*208.+seed*90.,18.+hash(vec2(f,19.))*112.);
+      vec2 d=vec2(276.+seed*96.,106.+seed*32.);
+      vec2 head=start+d*t;vec2 rel=p-head;vec2 dir=normalize(d);
+      float along=dot(rel,dir),cross=dot(rel,vec2(-dir.y,dir.x));
+      float trail=exp(-cross*cross*.7)*exp(min(0.,along)*.045)*step(along,0.)*smoothstep(-85.,-60.,along);
+      float spark=exp(-dot(rel,rel)*.17);
+      float fade=smoothstep(0.,.12,t)*(1.-smoothstep(.8,1.,t));
+      bg+=vec3(.70,.73,1.)*(trail*.64+spark*.88)*fade*amount*sky;
+    }
+  }else if(k<2.5){
+    // Slowly folded, translucent auroral curtains. Vary colour across a single
+    // wave rather than overlaying a uniform wash on the entire observatory.
+    float ridge=137.+42.*sin(p.x*.006+pr*5.4)+18.*sin(p.x*.016-pr*3.);
+    float dy=p.y-ridge;
+    float vertical=exp(-max(0.,dy)*.13)*exp(-max(0.,-dy)*.020);
+    float rim=exp(-pow(dy/10.,2.));
+    float fold2=exp(-pow((dy+28.+9.*sin(p.x*.014+pr*8.))/17.,2.));
+    float strands=.23+.77*cloud(vec2(p.x*.075,p.y*.005+pr*2.));
+    float span=smoothstep(55.,220.,p.x)*(1.-smoothstep(1440.,1700.,p.x));
+    vec3 hue=mix(vec3(.10,.69,.67),vec3(.48,.20,.80),.5+.5*sin(p.x*.004+pr*4.));
+    float mask=span*amount*sky;
+    bg=mix(bg,bg*.65+hue*.62,vertical*strands*mask*.75);
+    bg+=hue*(vertical*strands*.54+rim*.23+fold2*strands*.18)*mask;
+  }else if(k<3.5){
+    // A hand-authored constellation in the open left dome. Lines reveal in order.
+    vec2 stars[6]=vec2[6](vec2(265.,187.),vec2(323.,143.),vec2(385.,174.),vec2(446.,117.),vec2(500.,155.),vec2(540.,106.));
+    for(int i=0;i<6;i++){
+      float reveal=smoothstep(float(i)*.09,float(i)*.09+.15,pr);
+      vec2 d=p-stars[i];float glow=exp(-dot(d,d)*.15)+.23*exp(-dot(d,d)*.025);
+      bg+=vec3(.75,.78,1.)*glow*reveal*amount*sky*.85;
+      if(i<5){
+        float q=smoothstep(float(i)*.09+.08,float(i)*.09+.24,pr);
+        float line=segmentDistance(p,stars[i],mix(stars[i],stars[i+1],max(q,.001)));
+        bg+=vec3(.55,.54,.9)*exp(-line*line*1.8)*q*amount*sky*.58;
+      }
+    }
+  }else{
+    // The existing distant ringed object becomes the story's AION signature.
+    // No second black hole or full-screen flare: the red-violet disk reveals
+    // only within its original sky region and remains behind the dome.
+    vec2 d=rotate2(p-vec2(1651.,106.),-.28);
+    float ell=length(d/vec2(39.,10.));
+    float disk=exp(-pow((ell-1.)*5.,2.));
+    float inner=exp(-pow((length(d/vec2(15.,12.))-1.)*6.,2.));
+    float halo=exp(-dot(d/vec2(64.,31.),d/vec2(64.,31.)));
+    float breathe=.72+.28*sin(pr*16.);
+    bg+=vec3(.65,.095,.24)*(disk*.78+inner*.44+halo*.15)*amount*sky*breathe;
+  }
+  return bg;
+}
 vec3 environment(vec2 p,vec3 bg){
   float t=uWorldTime;
   float strength=uEnvironment;
@@ -115,6 +180,7 @@ vec3 environment(vec2 p,vec3 bg){
     vec2 cell=floor(p/17.);vec2 pos=fract(p/17.)-vec2(hash(cell+3.),hash(cell+21.));
     float star=exp(-dot(pos,pos)*760.)*step(.87,hash(cell))*pow(.5+.5*sin(t*1.25+hash(cell+8.)*6.283),3.);
     bg+=vec3(.52,.42,.86)*star*safe*ribbon*uSkyRadiance*strength;
+    bg=cosmicSky(p,bg,safe+(sky-safe)*step(3.5,uCosmicKind));
     // A short shooting star behind the dome, with geometric window and colour occlusion.
     if(uMeteorOpacity>0.){
       vec2 head=mix(vec2(270.,105.),vec2(572.,226.),uMeteorProgress);
@@ -125,6 +191,11 @@ vec3 environment(vec2 p,vec3 bg){
       float core=exp(-dot(d,d)*.13);
       bg+=vec3(.72,.77,1.)*(tail*.8+core)*uMeteorOpacity*sky*strength;
     }
+  }
+  // Aurora light is visible in the polished floor, not painted over Ione.
+  if(uCosmicKind>1.5&&uCosmicKind<2.5&&uCosmicOpacity>0.){
+    float reflected=region(p,vec2(620.,742.),vec2(520.,75.));
+    bg+=vec3(.045,.037,.085)*reflected*uCosmicOpacity*strength;
   }
   // Highlights continue to travel on the now-swaying armillary.
   float arm=region(p,vec2(1119.,91.),vec2(139.,101.));
@@ -177,32 +248,72 @@ vec2 readingFlow(vec2 p,float r){
 }
 // Book-local projected leaf: the spine never moves. The fold rolls from the
 // right stack to the left, visible only above the illustrated front covers.
-vec4 turningLeaf(vec2 p){
-  if(uPageProgress<=0.||uPageProgress>=1.||p.x<1053.||p.x>1282.||p.y<285.||p.y>382.)return vec4(0.);
-  float angle=uPageProgress*3.14159265;
-  float lift=sin(angle);
-  float width=103.*cos(angle);
-  // The leaf passes edge-on near the midpoint; a curved free edge is retained.
-  float curl=12.*lift;
+// Project a curved rectangular paper surface, rather than stretching a
+// triangular silhouette. Twelve cross-section strips share a fixed spine.
+vec3 pageTriangle(vec2 p,vec2 a,vec2 b,vec2 c){
+  vec2 v=b-a,w=c-a,d=p-a;
+  float det=v.x*w.y-v.y*w.x;
+  if(abs(det)<.001)return vec3(-1.);
+  float j=(d.x*w.y-d.y*w.x)/det;
+  float k=(v.x*d.y-v.y*d.x)/det;
+  return vec3(1.-j-k,j,k);
+}
+vec4 turningLeaf(vec2 p,vec3 under){
+  float progress=uPageProgress;
+  if(progress<=0.||progress>=1.||p.x<1052.||p.x>1283.||p.y<302.||p.y>384.)return vec4(0.);
+  float theta=progress*3.14159265;
+  float lift=sin(theta);
   float dx=p.x-1167.;
-  float span=width+curl;
-  if(abs(span)<.8)return vec4(0.);
-  float s=dx/span;
-  if(s<0.||s>1.)return vec4(0.);
-  float top=378.-28.*s-60.*lift*sin(s*1.5707963)-7.*sin(s*3.14159265);
+  // The original cover's sloping rim occludes the lower part of the moving sheet.
   float cover=378.-(dx<0.?(-dx)*.215:dx*.20);
-  float height=max(1.,cover-top);
-  float v=(p.y-top)/height;
-  float inside=smoothstep(0.,1.1,p.y-top)*(1.-smoothstep(cover-0.8,cover+0.7,p.y));
-  inside*=smoothstep(0.,1.1,abs(dx))*(1.-smoothstep(abs(span)-1.2,abs(span),abs(dx)));
-  float opacity=smoothstep(0.,.08,uPageProgress)*(1.-smoothstep(.92,1.,uPageProgress));
-  // Warm paper, a darker folded half and fine ink ruling grounded in the palette.
-  vec3 paper=mix(vec3(.77,.60,.42),vec3(.99,.90,.72),.50+.35*cos(s*2.2-angle*.5));
-  paper*=.94+.06*cos(v*3.14159265);
-  float edge=1.-smoothstep(.7,2.,p.y-top);
-  float ruling=(1.-smoothstep(.06,.16,abs(fract(v*4.4)-.5)))*smoothstep(.18,.35,s)*(1.-smoothstep(.82,.94,s))*smoothstep(.15,.30,v);
-  paper=mix(paper,vec3(.60,.40,.26),edge*.65+ruling*.16);
-  return vec4(paper,inside*opacity);
+  if(p.y>cover+.6)return vec4(0.);
+  vec2 top=vec2(1167.,378.);
+  vec2 bottom=top+vec2(23.,76.);
+  vec2 uv=vec2(-1.);
+  float shade=0.,bestDepth=-1.;
+  const int strips=16;
+  for(int i=0;i<strips;i++){
+    float f0=float(i)/float(strips),f1=float(i+1)/float(strips);
+    float s=(f0+f1)*.5;
+    // A traveling bend makes the free corner lag behind the root. Integration
+    // preserves sheet length and lets it fold back instead of scaling to zero.
+    float bend=1.12*lift*(1.-2.*s);
+    float angle=theta+bend;
+    vec2 nextTop=top+vec2(103.*cos(angle),-28.-39.*sin(angle))/float(strips);
+    vec2 nextBottom=nextTop+vec2(23.+7.*f1*cos(angle),76.-8.*f1+8.*lift*f1);
+    vec3 w=pageTriangle(p,top,nextTop,bottom);
+    vec2 candidate=vec2(-1.);
+    if(min(w.x,min(w.y,w.z))>=-.0001)candidate=vec2(mix(f0,f1,w.y),w.z);
+    else{
+      w=pageTriangle(p,nextTop,nextBottom,bottom);
+      if(min(w.x,min(w.y,w.z))>=-.0001)candidate=vec2(mix(f0,f1,w.x+w.y),w.y+w.z);
+    }
+    float depth=sin(angle)*s;
+    if(candidate.x>=0.&&depth>=bestDepth){uv=candidate;shade=angle;bestDepth=depth;}
+    top=nextTop;bottom=nextBottom;
+  }
+  if(uv.x<0.)return vec4(0.);
+  // UV-following diffuse light, fine fibers and a subdued printed star chart.
+  // Front/back are shaded differently; the warm rim takes reflected lantern light.
+  float face=.5+.5*cos(shade);
+  float fold=pow(abs(cos(shade)),.8);
+  vec3 paper=mix(vec3(.64,.47,.37),vec3(.99,.90,.76),.48+.37*fold+.08*face);
+  paper+=vec3(.035,.023,.018)*(noise(uv*vec2(100.,140.))-.5);
+  float gutter=exp(-uv.x*15.);
+  float edge=1.-smoothstep(.008,.021,min(min(uv.x,1.-uv.x),uv.y));
+  float margin=smoothstep(.08,.13,uv.x)*(1.-smoothstep(.87,.91,uv.x))*smoothstep(.07,.12,uv.y);
+  float rows=(1.-smoothstep(.035,.085,abs(fract(uv.y*13.)-.5)))*margin;
+  vec2 chart=(uv-vec2(.58,.40))*vec2(1.,.95);
+  float ring=(1.-smoothstep(.006,.013,abs(length(chart)-.20)))*margin;
+  paper=mix(paper,vec3(.46,.32,.27),.19*rows+.18*ring+.28*gutter+.22*edge);
+  paper+=vec3(.07,.05,.025)*edge*fold;
+  // A small seam blend is restricted to the already painted page stack.
+  float opacity=smoothstep(0.,.045,progress)*(1.-smoothstep(.955,1.,progress));
+  float occlusion=1.-smoothstep(cover-.7,cover+.6,p.y);
+  // Avoid covering the dark cover itself along its irregular painted border.
+  float darkCover=smoothstep(.10,.27,under.b-under.g)*smoothstep(.14,.27,.46-under.r);
+  float nearRim=smoothstep(cover-4.,cover,p.y);
+  return vec4(paper,opacity*occlusion*(1.-darkCover*nearRim));
 }
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
@@ -293,7 +404,15 @@ void main(){
   float shadow=region(p,vec2(1050.,816.),vec2(225.,26.));
   bg*=1.-.16*shadow;
   vec3 result=mix(bg,ink.rgb,ink.a);
-  vec4 leaf=turningLeaf(p);
+  // Contact shadow on the existing paper stack, never the covers or skin.
+  if(uPageProgress>0.&&uPageProgress<1.&&p.x>1055.&&p.x<1280.&&p.y>336.&&p.y<384.){
+    float dx=p.x-1167.;
+    float cover=378.-(dx<0.?(-dx)*.215:dx*.20);
+    float warmPaper=smoothstep(.08,.22,result.r-result.b)*smoothstep(.52,.72,result.r)*smoothstep(.4,.63,result.g);
+    float contact=exp(-pow((p.y-(cover-3.))/5.,2.))*sin(uPageProgress*3.14159265);
+    result*=1.-warmPaper*contact*.15;
+  }
+  vec4 leaf=turningLeaf(p,result);
   result=mix(result,leaf.rgb,leaf.a);
   // The table follows its actual rear edge, not a diagonal crossing the hem.
   // The near skirt panel is foreground cloth, draped in front of the corner;

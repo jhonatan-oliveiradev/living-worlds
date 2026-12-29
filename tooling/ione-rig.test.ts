@@ -117,3 +117,28 @@ test('sleeping companion makes infrequent bounded gestures on the world clock',(
     assert.ok(Math.abs(p.ear)<=.8&&p.tail>=0&&p.tail<=.8);
   }
 });
+
+import {cosmicAt,cosmicSchedule} from '../apps/ione/src/environment.ts';
+test('cosmic calendar is sparse, deterministic, and repeats only on the world clock',()=>{
+  assert.equal(cosmicAt(0).kind,null);
+  assert.equal(cosmicAt(90).kind,null);
+  for(const event of cosmicSchedule){
+    const middle=event.start+event.duration/2;
+    assert.equal(cosmicAt(middle).kind,event.kind);
+    assert.equal(cosmicAt(middle).opacity,1);
+    assert.equal(cosmicAt(event.start).opacity,0);
+    assert.equal(cosmicAt(event.start+event.duration).kind,null);
+    assert.deepEqual(cosmicAt(middle+600),cosmicAt(middle));
+    assert.equal(cosmicAt(middle,false).code,0);
+  }
+  for(let t=0;t<1400;t+=.09){const p=cosmicAt(t);assert.ok(p.code>=0&&p.code<=4&&p.opacity>=0&&p.opacity<=1);}
+});
+test('manual cosmic event takes precedence and releases the natural calendar after ending',()=>{
+  const manual={kind:'aion',start:48} as const;
+  assert.equal(cosmicAt(53,true,manual).kind,'aion');
+  assert.equal(cosmicAt(64,true,manual).kind,null);
+  assert.equal(cosmicAt(653,true,manual).kind,'shower');
+  assert.equal(cosmicAt(53,false,manual).code,0);
+  const project=JSON.parse(readFileSync(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
+  assert.deepEqual(project.general.properties.cosmicEvents,{text:'Rare cosmic events',type:'bool',value:true});
+});

@@ -74,9 +74,9 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
 # Render matched baseline and independently disabled controls at the exact same clocks.
-def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.):
+def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.,cosmic=0.,cosmic_progress=0.,cosmic_opacity=0.):
  u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
- u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail);u1('uCosmicKind',cosmic);u1('uCosmicProgress',cosmic_progress);u1('uCosmicOpacity',cosmic_opacity)
  gl('glDrawArrays',None,[U,I,I])(4,0,3)
  data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
  assert gl('glGetError',U,[])()==0
@@ -91,8 +91,10 @@ pages=[(f'page-{i}',render_controls(.85,.85,1.,1.,0.,0.,v,1.)) for i,v in enumer
 settled=render_controls(.85,.85,1.,1.,0.,0.,1.,0.)
 ears=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,1.,0.)
 tail=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,0.,1.)
+cosmic=[(name,render_controls(.85,.85,1.,1.,cosmic=code,cosmic_progress=.5,cosmic_opacity=1.)) for code,name in enumerate(['shower','aurora','constellation','aion'],1)]
+cosmic_off=render_controls(.85,.85,1.,1.,cosmic=2.,cosmic_progress=.5,cosmic_opacity=0.)
 if len(sys.argv)>1:
- for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages:
+ for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages+cosmic:
   Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
 assert frames[0]!=frames[1] and frames[0]!=frames[2]
 assert frames[4]==frames[5], 'disabled environment must be invariant under world time'
@@ -129,4 +131,10 @@ for gesture in [ears,tail]:
  assert changed(reading,gesture,(856,813,898,831))==0,'paws remain planted'
  assert changed(reading,gesture,(1020,330,1330,470))==0,'book unchanged'
  assert changed(reading,gesture,(1210,570,1480,800))==0,'skirt unchanged'
-print('GLES3: twenty-one frames rendered; book and grip gestures, cat ears/tail, settled pose and previous regression checks; no GL errors.')
+assert cosmic_off==reading
+for name,data in cosmic:
+ assert changed(reading,data,(150,10,1740,330))>50,(name,'sky')
+ assert changed(reading,data,(1350,233,1360,245))==0,(name,'opaque face')
+ assert changed(reading,data,(1210,570,1480,800))==0,(name,'skirt')
+ print(name,changed(reading,data,(150,10,1740,330)),'sky pixels changed')
+print('GLES3: twenty-six frames rendered; curled page, cosmic events, cat gestures, preserved foreground and prior regression checks; no GL errors.')

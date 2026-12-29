@@ -76,6 +76,11 @@
         "text": "Page turns",
         "type": "bool",
         "value": true
+      },
+      "cosmicEvents": {
+        "text": "Rare cosmic events",
+        "type": "bool",
+        "value": true
       }
     }
   },
