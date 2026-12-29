@@ -7,3 +7,9 @@
 #companion-fallback{position:absolute;left:817px;top:751px;width:180px;height:90px;pointer-events:none;filter:drop-shadow(0 7px 6px #140e26a0)}#companion-fallback[hidden]{display:none}
 #panel{max-height:calc(100vh - 32px);overflow:auto}
 #panel select{max-width:132px;min-width:0;background:#342848;color:inherit;border:1px solid #9b85bd66;border-radius:6px;padding:5px;font:inherit}
+
+/* Only fit framing uses atmospheric edge extension. Fill mode remains crisp. */
+#art[data-fit-axis="x"]{mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent)}
+#art[data-fit-axis="y"]{mask-image:linear-gradient(to bottom,transparent,black 2%,black 98%,transparent)}
+#runtime{position:fixed;left:20px;bottom:20px;padding:12px 15px;border:1px solid #b997ee36;background:#171324d9;border-radius:8px;font:12px/1.6 ui-monospace,monospace;white-space:pre-line;pointer-events:none}
+#runtime[hidden]{display:none}

@@ -3,7 +3,8 @@ precision highp float;
 uniform sampler2D uPlate;
 uniform sampler2D uIone;
 uniform sampler2D uBlinkTexture;
-uniform vec2 uSize;
+uniform vec2 uSize; // invariant artwork coordinates
+uniform vec2 uRenderSize; // actual framebuffer pixels
 uniform vec4 uPlacement;
 uniform float uTime;
 uniform float uMotion;
@@ -514,7 +515,7 @@ vec4 turningLeaf(vec2 p,vec3 under){
   return vec4(paper,opacity*occlusion*(1.-darkCover*nearRim));
 }
 void main(){
-  vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y);
+  vec2 p=vec2(gl_FragCoord.x,uRenderSize.y-gl_FragCoord.y)*(uSize/uRenderSize);
   vec2 sceneUv=p/uSize;
   vec3 bg=cinemaPlate(p,environment(p,texture(uPlate,sceneUv).rgb));
   vec2 uv=(p-uPlacement.xy)/uPlacement.zw;
@@ -600,6 +601,7 @@ void main(){
     }
     ink=blendCel(ink,blend,headMask);
   }
+  if(ink.a>0.){
   // Soft reflected light follows the illustrated highlights, never a
   // screen-wide flash. Preserve ink lines and painted shadows.
   float lightPatch=region(p,vec2(1420.,242.),vec2(190.,145.))
@@ -611,6 +613,7 @@ void main(){
   // Preserve painted folds while bringing out the gold-white star filaments.
   float violet=smoothstep(.02,.15,ink.b-ink.g)*smoothstep(.035,.16,ink.b-ink.r)*smoothstep(.2,.48,ink.b);
   float hem=clamp(region(q,vec2(.72,.76),vec2(.30,.26))+region(q,vec2(.14,.79),vec2(.16,.19))+region(q,vec2(.38,.89),vec2(.18,.11)),0.,1.);
+  if(hem*violet*uNebulaRadiance>0.){
   float gas=cloud(q*vec2(19.,13.)+vec2(sin(uTime*.38)*.75,-uTime*.23));
   float stream=cloud(q*vec2(41.,27.)+vec2(uTime*.31,-uTime*.17));
   float veil=smoothstep(.25,.75,gas)*hem*violet;
@@ -621,12 +624,14 @@ void main(){
   ink.rgb+=vec3(.44,.25,.65)*filament*(.40+.30*uAudio)*radiance;
   float existingStar=smoothstep(.78,.99,max(ink.r,ink.b))*smoothstep(.44,.78,ink.g)*hem*violet;
   ink.rgb+=vec3(.26,.17,.36)*existingStar*pow(.5+.5*sin(uTime*1.9+hash(floor(q*100.))*6.283),3.)*radiance;
+  }
   // Stars on tights: enhance actual bright gold pixels rather than painting over skin.
   float legs=region(q,vec2(.35,.60),vec2(.18,.22));
   float gold=smoothstep(.025,.13,ink.r-ink.b)*smoothstep(.73,.94,ink.r)*smoothstep(.60,.83,ink.g);
   float twinkle=pow(.5+.5*sin(uTime*1.45+hash(floor(q*110.))*6.283),4.);
   ink.rgb+=vec3(.35,.23,.08)*gold*legs*twinkle*(.65+.35*uAudio)*uStarlight;
   ink.rgb=cinemaSubject(p,ink.rgb);
+  }
   // Feet stay in place; subtle broad contact shadow on floor, behind the sprite.
   float shadow=region(p,vec2(1050.,816.),vec2(225.,26.));
   bg*=1.-.16*shadow;
@@ -651,7 +656,7 @@ void main(){
   result=mix(result,bg,table);
   // Companion drawn as an independent alpha sprite after the scenery and character.
   // Breathing deformation is anchored to the rug, keeping the paws planted.
-  if(uCompanion>.5){
+  if(uCompanion>.5&&p.x>=810.&&p.x<=1005.&&p.y>=735.&&p.y<=855.){
     vec2 catPos=vec2(817.,751.),catSize=vec2(180.,90.);
     vec2 catUV=(p-catPos)/catSize;
     float breathe=sin(uWorldTime*1.35)*.018*uEnvironment*region(catUV,vec2(.62,.44),vec2(.45,.45));

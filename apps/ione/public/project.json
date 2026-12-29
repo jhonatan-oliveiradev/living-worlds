@@ -88,6 +88,53 @@
         "text": "Rare cosmic events",
         "type": "bool",
         "value": true
+      },
+      "quality": {
+        "text": "Quality",
+        "type": "combo",
+        "value": "balanced",
+        "options": [
+          {
+            "label": "Eco",
+            "value": "eco"
+          },
+          {
+            "label": "Balanced",
+            "value": "balanced"
+          },
+          {
+            "label": "Adaptive",
+            "value": "adaptive"
+          },
+          {
+            "label": "Native",
+            "value": "native"
+          }
+        ]
+      },
+      "framing": {
+        "text": "Framing",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "Auto",
+            "value": "auto"
+          },
+          {
+            "label": "Full artwork",
+            "value": "fit"
+          },
+          {
+            "label": "Fill display",
+            "value": "fill"
+          }
+        ]
+      },
+      "diagnostics": {
+        "text": "Runtime diagnostics",
+        "type": "bool",
+        "value": false
       }
     }
   },

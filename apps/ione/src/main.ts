@@ -1,11 +1,13 @@
+import { AdaptiveQuality } from '../../../packages/core/src/adaptive';
 import { FrameClock } from '../../../packages/core/src/frame-clock';
 import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '../../../packages/wallpaper-bridge/src/index';
-import { art, sceneFraming, ease } from './layout';
+import { art, sceneFraming, ease, isFramingMode, type FramingMode } from './layout';
 import { createRig, type Rig } from './rig';
 import { attentionAt, pageTurnAt, companionPoseAt, livingCharacterAt } from './behavior';
 import { advanceEnvironment, meteorAt, cosmicAt, cosmicKinds, type CosmicTrigger, type CosmicKind } from './environment';
 import {scenePointer,cursorField,breeze} from './interaction';
 import {cinemaAt,cinematicDefault} from './cinema';
+import {renderSize,overlaySize,defaultQuality,isQualityMode,type QualityMode} from './quality';
 import './style.css';
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const stage=el('art'),canvas=el<HTMLCanvasElement>('effects'),ctx=canvas.getContext('2d');
@@ -13,7 +15,10 @@ const panel=el('panel'),status=el<HTMLOutputElement>('status');
 const preview=import.meta.env.DEV||new URLSearchParams(location.search).has('preview');
 panel.hidden=!preview;
 canvas.width=art.width; canvas.height=art.height;
-const clock=new FrameClock();
+const clock=new FrameClock(),adaptive=new AdaptiveQuality();
+let quality:QualityMode=defaultQuality,framing:FramingMode='auto',diagnostics=false;
+let renderDirty=true,actualFps=0,lastDiagnostics=-Infinity,lastDpr=0;
+const runtime=el<HTMLOutputElement>('runtime');
 let cursorStrength=.65,pointerActivity=0,pointerAt=-Infinity,clientX=0,clientY=0;
 let cinematic=cinematicDefault;
 let nebulaRadiance=.85,skyRadiance=.85,companion=true;
@@ -28,12 +33,31 @@ const fallback=()=>{rigCanvas.hidden=true;el('plate').hidden=false;el('companion
 function revealRig(){if(rig&&rigEnabled){rigCanvas.hidden=false;el('plate').hidden=true;el('companion-fallback').hidden=true;}else fallback();}
 rigCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rigStatus='context lost';fallback();});
 rigCanvas.addEventListener('webglcontextrestored',()=>{rig?.dispose();rig=undefined;initRig();});
-async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';clock.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
+async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';renderDirty=true;clock.reset();adaptive.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
 let fps=30,t=0,frame=0,scale=1,px=0,py=0,x=0,y=0,audio=0,targetAudio=0,lastPacket=0,packets=0;
-function resize(){const f=sceneFraming(innerWidth,innerHeight);scale=f.scale;el("backdrop").hidden=!f.wide;paintTransform();schedule();}
-function paintTransform(){stage.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px) scale(${scale})`;}
+let framingState=sceneFraming(innerWidth,innerHeight,framing);
+function resize(){framingState=sceneFraming(innerWidth,innerHeight,framing);scale=framingState.scale;x=Math.max(-framingState.driftX,Math.min(framingState.driftX,x));y=Math.max(-framingState.driftY,Math.min(framingState.driftY,y));el('backdrop').hidden=!framingState.backdrop;stage.dataset.fitAxis=framingState.fitAxis;renderDirty=true;adaptive.reset();paintTransform();schedule();}
+function paintTransform(){stage.style.transform=`translate(-50%,-50%) translate(${framingState.offsetX+x}px,${y}px) scale(${scale})`;}
+function resizeTargets(){
+  if(lastDpr!==devicePixelRatio){lastDpr=devicePixelRatio;renderDirty=true;adaptive.reset();}
+  if(!renderDirty)return;
+  renderDirty=false;
+  if(rig&&rigEnabled&&rigStatus==='ready')rig.resize(renderSize(scale,devicePixelRatio,quality,adaptive.level,rig.maxDimension));
+  const size=overlaySize(scale,devicePixelRatio,quality,adaptive.level);
+  if(canvas.width!==size.width)canvas.width=size.width;
+  if(canvas.height!==size.height)canvas.height=size.height;
+  ctx?.setTransform(canvas.width/art.width,0,0,canvas.height/art.height,0,0);
+}
+function setQuality(value:unknown){
+  if(!isQualityMode(value)||value===quality)return;
+  quality=value;el<HTMLSelectElement>('quality').value=quality;adaptive.reset(true);clock.reset();renderDirty=true;actualFps=0;schedule();
+}
+function setFraming(value:unknown){
+  if(!isFramingMode(value)||value===framing)return;
+  framing=value;el<HTMLSelectElement>('framing').value=framing;x=y=0;resize();
+}
 function schedule(){if(!frame&&!hostPaused&&!document.hidden)frame=requestAnimationFrame(draw);}
-function reset(){cancelAnimationFrame(frame);frame=0;clock.reset();targetAudio=0;audio=0;schedule();}
+function reset(){cancelAnimationFrame(frame);frame=0;clock.reset();adaptive.reset();actualFps=0;targetAudio=0;audio=0;schedule();}
 const audioBinding=bindWallpaperAudio(samples=>{
   if(hostPaused||localPaused||document.hidden||!audioEnabled)return;
   const valid=samples.filter(Number.isFinite);
@@ -42,6 +66,8 @@ const audioBinding=bindWallpaperAudio(samples=>{
   lastPacket=performance.now();packets++;
 });
 bindWallpaperHost({applyUserProperties(p){
+  setQuality(p.quality?.value);setFraming(p.framing?.value);
+  if(typeof p.diagnostics?.value==='boolean'){diagnostics=p.diagnostics.value;runtime.hidden=!diagnostics;lastDiagnostics=-Infinity;}
   const m=numberProperty(p,'motion',0,100); if(m!==undefined)motion=m/100;
   const c=numberProperty(p,'cursor',0,100);if(c!==undefined)cursorStrength=c/100;
   const cinemaValue=numberProperty(p,'cinematic',0,100);if(cinemaValue!==undefined){cinematic=cinemaValue/100;el<HTMLInputElement>('cinematic').value=String(cinemaValue);}
@@ -55,15 +81,17 @@ bindWallpaperHost({applyUserProperties(p){
   if(typeof p.cosmicEvents?.value==='boolean')cosmicEnabled=p.cosmicEvents.value;
   const s=numberProperty(p,'starlight',0,100); if(s!==undefined)starlight=s/100;
   if(typeof p.audio?.value==='boolean')audioEnabled=p.audio.value;
-  if(typeof p.rig?.value==='boolean'){rigEnabled=p.rig.value;el<HTMLInputElement>('rig-toggle').checked=rigEnabled;if(!rigEnabled)fallback();}
+  if(typeof p.rig?.value==='boolean'){rigEnabled=p.rig.value;renderDirty=true;el<HTMLInputElement>('rig-toggle').checked=rigEnabled;if(!rigEnabled)fallback();}
   schedule();
-},applyGeneralProperties(p){fps=numberProperty(p,'fps',1,60)??fps;clock.reset();},setPaused(p){if(hostPaused!==p){hostPaused=p;pointerActivity=0;pointerAt=-Infinity;reset();}}});
-const onPointer=(e:MouseEvent)=>{if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return;clientX=e.clientX;clientY=e.clientY;pointerAt=performance.now();px=(e.clientX/innerWidth-.5)*2;py=(e.clientY/innerHeight-.5)*2;};
+},applyGeneralProperties(p){fps=numberProperty(p,'fps',1,60)??fps;adaptive.reset(true);clock.reset();renderDirty=true;actualFps=0;schedule();},setPaused(p){if(hostPaused!==p){hostPaused=p;pointerActivity=0;pointerAt=-Infinity;reset();}}});
+const onPointer=(e:MouseEvent)=>{if(!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return;clientX=e.clientX;clientY=e.clientY;pointerAt=performance.now();px=Math.max(-1,Math.min(1,(e.clientX/innerWidth-.5)*2));py=Math.max(-1,Math.min(1,(e.clientY/innerHeight-.5)*2));};
 addEventListener('pointermove',onPointer);addEventListener('mousemove',onPointer);
 addEventListener('blur',()=>{px=py=0;pointerAt=-Infinity;clock.reset();});addEventListener('resize',resize);
 document.addEventListener('visibilitychange',reset);
 function range(id:string,fn:(v:number)=>void){el<HTMLInputElement>(id).addEventListener('input',e=>{fn(Number((e.target as HTMLInputElement).value)/100);schedule();});}
-el<HTMLInputElement>('rig-toggle').addEventListener('change',e=>{rigEnabled=(e.target as HTMLInputElement).checked;if(!rigEnabled)fallback();schedule();});
+el<HTMLInputElement>('rig-toggle').addEventListener('change',e=>{rigEnabled=(e.target as HTMLInputElement).checked;renderDirty=true;if(!rigEnabled)fallback();schedule();});
+el<HTMLSelectElement>('quality').addEventListener('change',e=>setQuality((e.target as HTMLSelectElement).value));
+el<HTMLSelectElement>('framing').addEventListener('change',e=>setFraming((e.target as HTMLSelectElement).value));
 range('cursor',v=>cursorStrength=v);
 range('cinematic',v=>cinematic=v);
 range('environment',v=>environment=v);
@@ -92,6 +120,11 @@ function glow(cx:number,cy:number,r:number,a:number,color:string){if(!ctx||a<=0)
 function draw(now:number){
   frame=0;if(hostPaused||document.hidden)return;
   const f=clock.tick(now,fps);if(!f){schedule();return;}
+  if(!localPaused&&rigEnabled&&rigStatus==='ready'){
+    if(f.interval>0&&f.interval<1000)actualFps=actualFps?actualFps*.88+1000/f.interval*.12:1000/f.interval;
+    if(quality==='adaptive'&&adaptive.sample(f.interval,fps))renderDirty=true;
+  }
+  resizeTargets();
   const dt=localPaused?0:f.dt;t+=dt;worldTime=advanceEnvironment(worldTime,dt,environment);
   const cosmos=cosmicAt(worldTime,events&&cosmicEnabled,manualCosmic);
   const meteor=meteorAt(worldTime,events&&cosmos.kind!=='shower',manualMeteor);
@@ -108,7 +141,7 @@ function draw(now:number){
   const wind=breeze(worldTime)*environment;
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
-  x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
+  x=ease(x,localPaused?0:px*framingState.driftX*motion,dt);y=ease(y,localPaused?0:py*framingState.driftY*motion,dt);paintTransform();
   if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,cinematic,cinema,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
   if(ctx){
     ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
@@ -149,6 +182,12 @@ function draw(now:number){
   }
   if(preview)el<HTMLButtonElement>('reading').disabled=!attentionEnabled||motion<=0||localPaused||attention.mode!=='observing';
   if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'} · Cinema: ${Math.round(cinematic*100)}%\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
+  const renderInfo=`${rigEnabled&&rigStatus==='ready'?rigCanvas.width+' × '+rigCanvas.height:'static'} · ${quality}${quality==='adaptive'?' '+(adaptive.level+1)+'/4':''}`;
+  if(preview)status.value+=`\nRender: ${renderInfo} · ${framing}\nObserved: ${actualFps?Math.round(actualFps)+' FPS':'—'}`;
+  if(diagnostics&&(now-lastDiagnostics>500)){
+    runtime.value=`IONE · Runtime diagnostics\nRender: ${renderInfo}\nFrame rate: ${actualFps?Math.round(actualFps)+' / ':''}${fps} FPS cap\nFraming: ${framing} · Audio: ${packets} packets`;
+    lastDiagnostics=now;
+  }
   if(!localPaused)schedule();
 }
 el('pause').textContent=localPaused?'Play':'Pause';

@@ -54,7 +54,20 @@ try:
   assert not ImageChops.difference(crop(before),crop(page.screenshot())).getbbox(), 'zero restores the paused render'
   page.locator('#cinematic').evaluate("(el)=>{el.value=65;el.dispatchEvent(new Event('input'))}")
   page.wait_for_function('document.querySelector("#status").value.includes("Cinema: 65%")')
+  page.set_viewport_size({'width':3840,'height':2160})
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({quality:{value:'native'}})")
+  page.wait_for_function("document.querySelector('#rig').width>4500 && document.querySelector('#status').value.includes('native')")
+  assert page.locator('#quality').input_value()=='native'
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({quality:{value:'eco'}})")
+  page.wait_for_function("document.querySelector('#rig').width*document.querySelector('#rig').height<=756000")
   page.set_viewport_size({'width':3440,'height':1440})
+  page.wait_for_function("document.querySelector('#art').dataset.fitAxis==='x'")
+  assert page.locator('#backdrop').is_visible()
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({framing:{value:'fill'}})")
+  page.wait_for_function("document.querySelector('#art').dataset.fitAxis==='none'")
+  assert page.locator('#backdrop').is_hidden()
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({framing:{value:'auto'},diagnostics:{value:true}})")
+  page.wait_for_selector('#runtime:visible')
   assert page.locator('#rig').is_visible()
   page.evaluate('wallpaperPropertyListener.applyUserProperties({rig:{value:false}})')
   assert page.locator('#plate').is_visible()
@@ -62,7 +75,7 @@ try:
   page.wait_for_selector('#rig:visible',timeout=45000)
   assert not errors, errors
   browser.close()
-  print('Chromium: production render, hidden panel, cinematic slider and host roundtrip, zero identity, resize and fallback passed.')
+  print('Chromium: production render, hidden panel, cinematic slider and host roundtrip, zero identity, quality budgets, framing, diagnostics and fallback passed.')
 finally:
  server.shutdown()
  server.server_close()

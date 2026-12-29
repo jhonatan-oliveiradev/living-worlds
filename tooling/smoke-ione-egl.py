@@ -43,10 +43,40 @@ for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone',
  for k,v in [(0x2801,0x2601),(0x2800,0x2601),(0x2802,0x812F),(0x2803,0x812F)]:gl('glTexParameteri',None,[U,U,I])(0x0DE1,k,v)
  gl('glTexImage2D',None,[U,I,I,I,I,I,U,U,P])(0x0DE1,0,0x1908,img.width,img.height,0,0x1908,0x1401,C.cast(C.c_char_p(data),P))
  gl('glUniform1i',None,[I,I])(loc(name),unit)
-u2('uSize',w,h);gl('glUniform4f',None,[I,F,F,F,F])(loc('uPlacement'),900,105,704,759)
+u2('uSize',w,h);u2('uRenderSize',w,h);gl('glUniform4f',None,[I,F,F,F,F])(loc('uPlacement'),900,105,704,759)
 u1('uMotion',.9);u1('uStarlight',.8);u1('uAudio',.65);u1('uNebulaRadiance',.85);u1('uSkyRadiance',.85);u1('uCompanion',1.)
 vao=U();gl('glGenVertexArrays',None,[I,C.POINTER(U)])(1,C.byref(vao));gl('glBindVertexArray',None,[U])(vao)
 gl('glViewport',None,[I,I,I,I])(0,0,w,h)
+if len(sys.argv)>1 and sys.argv[1]=='--resolutions':
+ from PIL import ImageChops, ImageStat
+ import time
+ u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uCinematic',.65)
+ u1('uReading',1.);u1('uCinemaLantern',.52)
+ u1('uCosmicKind',2.);u1('uCosmicProgress',.5);u1('uCosmicOpacity',.7)
+ u1('uCinemaEvent',.56);gl('glUniform3f',None,[I,F,F,F])(loc('uCinemaColor'),.2,.83,.66)
+ reference=None
+ # Exact art, Eco, Balanced, Native for 4K 16:9, 5K ultrawide, and 32:9 fit.
+ for width,height in [(1817,866),(1259,600),(2099,1000),(4622,2203),(4531,2160),(3021,1440)]:
+  surface=egl('eglCreatePbufferSurface',P,[P,P,C.POINTER(I)])(d,conf,(I*5)(0x3057,width,0x3056,height,0x3038))
+  assert surface and egl('eglMakeCurrent',U,[P,P,P,P])(d,surface,surface,ctx)
+  gl('glViewport',None,[I,I,I,I])(0,0,width,height);u2('uRenderSize',width,height)
+  start=time.perf_counter()
+  gl('glDrawArrays',None,[U,I,I])(4,0,3)
+  data=C.create_string_buffer(width*height*4)
+  gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,width,height,0x1908,0x1401,data)
+  assert gl('glGetError',U,[])()==0
+  elapsed=(time.perf_counter()-start)*1000
+  image=Image.frombytes('RGBA',(width,height),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
+  thumb=image.resize((454,216),Image.Resampling.LANCZOS)
+  if reference is None:reference=thumb
+  delta=sum(ImageStat.Stat(ImageChops.difference(reference,thumb)).mean)/3
+  assert delta<3.,(width,height,delta)
+  print(f'{width} × {height}: normalized mean channel delta {delta:.3f}; software render/read {elapsed:.0f} ms')
+  if len(sys.argv)>2: image.save(Path(sys.argv[2])/f'resolution-{width}x{height}.png')
+  assert egl('eglMakeCurrent',U,[P,P,P,P])(d,surf,surf,ctx)
+  egl('eglDestroySurface',U,[P,P])(d,surface)
+ print('GLES3: all six render sizes preserve the registered composition.')
+ sys.exit(0)
 if len(sys.argv)>2 and sys.argv[1]=='--video':
  import subprocess, math
  cmd=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','rgba','-video_size',f'{w}x{h}','-framerate','15','-i','-','-vf','vflip,scale=1280:-2','-c:v','libx264','-preset','fast','-crf','19','-pix_fmt','yuv420p','-movflags','+faststart','-an',sys.argv[2]]
