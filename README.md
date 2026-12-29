@@ -39,7 +39,7 @@ Built around three principles:
 <td><h3>AION — The Living Singularity</h3>
 <strong>Cosmic / Cinematic / Procedural</strong><br/><br/>
 A gravitational anomaly suspended in an ever-changing universe. Accretion, gravitational lensing, distant starlight, and a minimal observatory interface converge around <strong>AION — JO 001</strong>.<br/><br/>
-<em>First production focus.</em></td>
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3865845453">View on Steam Workshop</a> · <em>Submitted on December 29, 2026; awaiting moderation.</em></td>
 </tr>
 <tr>
 <td align="center"><strong>002</strong></td>
@@ -143,12 +143,12 @@ living-worlds/
 | 03 | Interaction, audio response, and user preferences | Initial implementation |
 | 04 | Cinematic direction and performance tuning | Initial implementation |
 | 05 | Wallpaper Engine integration and display testing | Audio and desktop baseline validated |
-| 06 | AION preview, packaging, and release preparation | Release candidate |
+| 06 | AION preview, packaging, and release preparation | Workshop submission awaiting moderation |
 | 07 | Original character production and remaining worlds | Planned |
 
 ### Development status
 
-**AION 0.1.0-rc.1 — Release candidate.** Native audio response and the desktop baseline have been accepted by the creator. Four palettes, cinematic drift, optional cosmic phenomena, gravitational cursor interaction, fictional observatory telemetry, 22 configurable properties and clean offline packaging are implemented. Final Windows validation and Workshop publication are pending.
+**AION 0.1.0-rc.1 — Creator-approved, submitted to Steam Workshop.** The first Living Worlds wallpaper was uploaded on December 29, 2026. Steam moderation and automatic content verification are pending; public availability and subscription installation are not yet confirmed. [View the Workshop item](https://steamcommunity.com/sharedfiles/filedetails/?id=3865845453). Four palettes, cinematic drift, optional native audio and cosmic phenomena, gravitational cursor interaction, fictional observatory telemetry, 22 configurable properties and clean offline packaging are implemented.
 
 See [engineering notes](docs/aion-foundation.md), [cinematic slice](docs/aion-cinematic.md), [desktop sync guide](docs/aion-desktop-acceptance.md), [reactive slice](docs/aion-reactive.md) and [release candidate / Workshop checklist](docs/aion-release.md).
 
@@ -162,7 +162,7 @@ npm run preview
 npm run wallpaper:package
 ```
 
-Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. The desktop baseline and native audio have been accepted by the creator; the release candidate phenomena, observatory, native display/GPU testing and final Workshop installation require acceptance. The package command creates a clean, ignored release directory; it does not upload anything.
+Node 22.12+ required. Import `apps/aion/dist/index.html` after `npm run build`. Use `?preview` on the production preview URL to show controls. The creator accepted the release candidate on the desktop and submitted it to Steam Workshop. Public subscription installation and physical display/GPU benchmarking remain to be verified. The package command creates a clean, ignored release directory; it does not upload anything.
 
 ## Art & quality principles
 

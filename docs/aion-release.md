@@ -78,3 +78,9 @@ No automatic merge, Steam upload, GitHub release/tag or visibility change.
 ## Local RC validation
 
 Strict TypeScript, 25/25 automated tests and production build passed. Chromium/SwiftShader rendered the original four display targets; measured actual canvas changes from all three event peaks and reversion to the quiescent baseline; checked observatory data in the DOM, native audio injection, cursor field, host pause/resize/resume, and simulated focus/stall timing. The clean candidate opened offline with no console errors. The headless software browser's system fonts did not paint during visual inspection; the HUD text/state was verified in the DOM, but native Windows typography and overall presentation still require visual acceptance.
+
+## Workshop submission — December 29, 2026
+
+The creator approved the desktop release candidate and manually submitted [AION — The Living Singularity | Living Worlds](https://steamcommunity.com/sharedfiles/filedetails/?id=3865845453) to Steam Workshop (item 3865845453). The owner's screenshots show the Web, Audio responsive, Customizable, Sci-Fi, Everyone and Dynamic resolution metadata. Steam is holding the item for automatic content verification and moderation. Its public listing and subscription installation have not yet been independently verified.
+
+Before marking a public stable release, wait for approval, verify the link from a non-owner session, install via Subscribe, and confirm the 22 properties, audio response, rendering and preview. The code PR remains open; no automatic merge/tag or Workshop updates.
