@@ -169,3 +169,23 @@ test('head easing has stationary endpoints and blink closes smoothly during turn
   assert.ok(attentionAt(start+turn*.50).transitionBlink>.99);
   assert.equal(attentionAt(start+turn*.50-.2).transitionBlink,0);
 });
+
+import {livingCharacterAt} from '../apps/ione/src/behavior.ts';
+test('living character has bounded breath, soft blink and companion-aware attention',()=>{
+  const rest=attentionAt(20);
+  const at=(time:number,world:number,motion=1,env=1,cat=true,enabled=true,opacity=0)=>livingCharacterAt(time,world,motion,env,rest,cat,enabled,opacity);
+  assert.ok(at(22.25,0).blink>.99);
+  assert.ok(at(20,11.9).companionAttention>.99);
+  assert.equal(at(20,11.9,1,1,false).companionAttention,0);
+  assert.equal(at(20,11.9,1,1,true,false).companionAttention,0);
+  assert.equal(at(20,11.9,0).breath,0);
+  assert.equal(at(22.25,11.9,0).blink,0);
+  assert.equal(at(20,11.9,1,0).light,0);
+  assert.ok(at(20,11.9,1,1,true,true,1).light>at(20,11.9).light);
+  assert.equal(livingCharacterAt(8,11.9,1,1,attentionAt(8),true,true,0).companionAttention,0);
+  for(let t=0;t<120;t+=.019){
+    const p=at(t,t),n=at(t+.001,t+.001);
+    assert.ok(Math.abs(p.breath)<=1&&p.blink>=0&&p.blink<=1&&p.light>=0&&p.light<=1);
+    assert.ok(Math.abs(p.companionAttention-n.companionAttention)<.01);
+  }
+});

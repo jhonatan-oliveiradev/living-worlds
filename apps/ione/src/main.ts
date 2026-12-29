@@ -2,7 +2,7 @@ import { FrameClock } from '../../../packages/core/src/frame-clock';
 import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '../../../packages/wallpaper-bridge/src/index';
 import { art, sceneFraming, ease } from './layout';
 import { createRig, type Rig } from './rig';
-import { blinkEnvelope, attentionAt, pageTurnAt, companionPoseAt } from './behavior';
+import { attentionAt, pageTurnAt, companionPoseAt, livingCharacterAt } from './behavior';
 import { advanceEnvironment, meteorAt, cosmicAt, cosmicKinds, type CosmicTrigger, type CosmicKind } from './environment';
 import {scenePointer,cursorField,breeze} from './interaction';
 import './style.css';
@@ -97,13 +97,14 @@ function draw(now:number){
   const attention=attentionAt(t,attentionEnabled&&motion>0,manualReading,celestialStart);
   const page=pageTurnAt(t,pageTurnsEnabled&&attentionEnabled&&motion>0,manualReading,celestialStart);
   const catPose=companionPoseAt(worldTime,environment,companion);
+  const living=livingCharacterAt(t,worldTime,motion,environment,attention,companion,attentionEnabled,Math.max(cosmos.opacity,meteor.opacity*.45));
   pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
   const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect());
   const wind=breeze(worldTime)*environment;
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
   x=ease(x,localPaused?0:px*8*motion,dt);y=ease(y,localPaused?0:py*5*motion,dt);paintTransform();
-  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:Math.max(blinkEnvelope(t),attention.transitionBlink),pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
   if(ctx){
     ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.

@@ -74,9 +74,9 @@ for t,blink,world,meteor,environment in [(.2,0.,0.,0.,.8),(2.8,1.,0.,0.,.8),(.2,
  frames.append(data.raw)
  if len(sys.argv)>1:Image.frombytes('RGBA',(w,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'rig-{len(frames)}.png')
 # Render matched baseline and independently disabled controls at the exact same clocks.
-def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.,cosmic=0.,cosmic_progress=0.,cosmic_opacity=0.):
+def render_controls(nebula,sky,cat,reading=0.,celestial=0.,blink=0.,page=0.,grip=0.,ear=0.,tail=0.,cosmic=0.,cosmic_progress=0.,cosmic_opacity=0.,breath=0.,notice=0.,light=0.):
  u1('uTime',.2);u1('uWorldTime',7.);u1('uEnvironment',.8);u1('uMeteorOpacity',0.);u1('uBlink',0.)
- u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail);u1('uCosmicKind',cosmic);u1('uCosmicProgress',cosmic_progress);u1('uCosmicOpacity',cosmic_opacity)
+ u1('uNebulaRadiance',nebula);u1('uSkyRadiance',sky);u1('uCompanion',cat);u1('uReading',reading);u1('uCelestial',celestial);u1('uBlink',blink);u1('uPageProgress',page);u1('uPageGrip',grip);u1('uCatEar',ear);u1('uCatTail',tail);u1('uCosmicKind',cosmic);u1('uCosmicProgress',cosmic_progress);u1('uCosmicOpacity',cosmic_opacity);u1('uBreath',breath);u1('uCompanionAttention',notice);u1('uCharacterLight',light)
  gl('glDrawArrays',None,[U,I,I])(4,0,3)
  data=C.create_string_buffer(w*h*4);gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,w,h,0x1908,0x1401,data)
  assert gl('glGetError',U,[])()==0
@@ -94,6 +94,10 @@ ears=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,1.,0.)
 tail=render_controls(.85,.85,1.,1.,0.,0.,0.,0.,0.,1.)
 cosmic=[(name,render_controls(.85,.85,1.,1.,cosmic=code,cosmic_progress=.5,cosmic_opacity=1.)) for code,name in enumerate(['shower','aurora','constellation','aion'],1)]
 cosmic_off=render_controls(.85,.85,1.,1.,cosmic=2.,cosmic_progress=.5,cosmic_opacity=0.)
+living_rest=render_controls(.85,.85,1.)
+living_breath=render_controls(.85,.85,1.,breath=1.)
+living_notice=render_controls(.85,.85,1.,notice=1.)
+living_light=render_controls(.85,.85,1.,light=.8)
 if len(sys.argv)>1:
  for name,data in [('reading',reading),('transition',transition),('celestial',celestial),('cat-ears',ears),('cat-tail',tail)]+pages+cosmic+head_poses:
   Image.frombytes('RGBA',(w,h),data).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(sys.argv[1])/f'{name}.png')
@@ -157,4 +161,16 @@ def mean_delta(a,b,rect):
 delta=mean_delta(head['head-0499-000'],head['head-0501-000'],(1280,115,1540,305))
 print('head midpoint mean channel delta',round(delta,3))
 assert delta<2.0,'head transition must not contain a hard pose cut'
-print('GLES3: thirty-seven frames rendered; continuous head/gaze, reading blink, curled page, cosmic events and prior regression checks; no GL errors.')
+# Chest breath must not affect the head, the book or the seated skirt.
+assert changed(living_rest,living_breath,(1360,325,1510,403))>100,'breathing garment'
+for name,data in [('breath',living_breath),('notice',living_notice),('light',living_light)]:
+ for rect in [(1050,350,1290,463),(1210,570,1480,800),(830,750,990,850)]:
+  assert changed(living_rest,data,rect)==0,(name,rect)
+assert changed(living_rest,living_breath,(1285,115,1535,290))==0,'neck and face anchored during breathing'
+assert changed(living_rest,living_notice,(1285,115,1535,290))>100,'companion glance'
+assert changed(living_rest,living_light,(1285,115,1535,290))>100,'reflected light'
+# Fixed cervical base remains pixel-identical at each tested head pose.
+# Restrict to visible skin below the moving jaw, above the garment.
+for name,data in head_poses:
+ assert changed(head['head-0000-000'],data,(1374,300,1390,304))==0,(name,'fixed cervical base')
+print('GLES3: forty-one frames rendered; anchored cervical base, isolated breathing, companion glance and reflected light; prior regression checks; no GL errors.')

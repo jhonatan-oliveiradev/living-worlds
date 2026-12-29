@@ -30,6 +30,9 @@ uniform float uCatTail;
 uniform float uCosmicKind;
 uniform float uCosmicProgress;
 uniform float uCosmicOpacity;
+uniform float uBreath;
+uniform float uCompanionAttention;
+uniform float uCharacterLight;
 out vec4 outColor;
 float hash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 q){
@@ -222,7 +225,7 @@ vec3 environment(vec2 p,vec3 bg){
 }
 // Landmark mesh authored on the two approved head cels (art-space crop
 // origin 1230,60). XY is observation, ZW is reading. Triangulate the
-// interpolated pose and map each fragment back into both source cels.
+// interpolated pose; only the observation-to-reading eye mapping is sampled.
 // All triangles retain winding across the transition.
 const vec4 headLandmarks[49]=vec4[49](
   vec4(169.,64.,135.,64.), // top
@@ -460,18 +463,18 @@ void main(){
   vec3 bg=environment(p,texture(uPlate,sceneUv).rgb);
   vec2 uv=(p-uPlacement.xy)/uPlacement.zw;
   vec2 q=uv;
-  float breath=sin(uTime*1.05)*uMotion;
-  // Body sway is anchored at the seated pelvis and keeps the feet and book lower edge stable.
-  float torso=region(q,vec2(.72,.35),vec2(.28,.26));
-  q.y-=breath*.0022*torso;
-  q.x-=breath*.0014*torso;
-  // Independent local masses: airy fringe near temple, long back ponytail, and loose ends.
-  float fringe=region(q,vec2(.60,.13),vec2(.13,.15));
-  float pony=region(q,vec2(.90,.34),vec2(.13,.22));
-  float hairTip=region(q,vec2(.92,.46),vec2(.12,.09));
-  q.x-=uMotion*(sin(uTime*1.10+q.y*7.)*.0028*fringe + sin(uTime*.72+q.y*5.)*.006*pony + sin(uTime*.88-1.2)*.006*hairTip);
-  q.y-=uMotion*sin(uTime*.81+q.x*3.)*.003*pony;
-  q.x-=uMotion*uWind*(.004*pony+.002*fringe+.003*hairTip);
+  // Breathing is confined to the upper garment, below the cervical anchor.
+  // The book, shoulder clasp, neck and skull are not dragged by the chest.
+  float torso=region(q,vec2(.75,.34),vec2(.18,.13))*smoothstep(.25,.31,q.y);
+  q.y-=uBreath*.0028*torso;
+  q.x-=uBreath*.0012*torso;
+  // Long hair moves in secondary waves from fixed roots. Fringe motion is
+  // handled in skull coordinates below, rather than dragging the eyes.
+  float pony=region(q,vec2(.91,.36),vec2(.12,.22))*smoothstep(.20,.34,q.y);
+  float hairTip=region(q,vec2(.91,.46),vec2(.12,.09));
+  q.x-=uMotion*(sin(uTime*.68+q.y*9.)*.0065*pony+sin(uTime*.83-1.2)*.0055*hairTip);
+  q.y-=uMotion*sin(uTime*.75+q.x*3.)*.0025*pony;
+  q.x-=uMotion*uWind*(.004*pony+.003*hairTip);
   // Flow only along skirt outskirts, avoid legs, book and planted boots.
   float cloth=clamp(region(q,vec2(.70,.78),vec2(.31,.24)) + region(q,vec2(.14,.77),vec2(.15,.19)),0.,1.);
   q.x-=uMotion*cloth*sin(uTime*.66+q.y*8.)*.008;
@@ -497,23 +500,27 @@ void main(){
   vec2 spritePx=q*vec2(1208.,1302.);
   float headMask=(1.-smoothstep(302.,350.,spritePx.y))*smoothstep(550.,605.,spritePx.x);
   if(inside&&headMask>0.){
-    float r=clamp(uReading,0.,1.);
+    float r=clamp(max(uReading,uCompanionAttention*.83),0.,1.);
     float c=clamp(uCelestial,0.,1.);
     // The pose uses a single source silhouette, with a neck-local weight.
     vec2 cropScale=vec2(704./1208.,759./1302.);
     vec2 crop=spritePx*cropScale-vec2(330.,-45.);
-    // A single rigid head group pitches around its own center. A smooth
-    // neck weight absorbs the motion without shearing the braids or jewelry.
-    vec2 center=vec2(156.,148.);
-    vec2 destination=center+vec2(-23.,24.)*r;
-    float theta=.51*r-.035*c;
+    // Flexion pivots at the upper cervical joint, just behind the jaw,
+    // not at the center of the skull. No scaling or large head translation.
+    // Keep the lower neck/collar planted; move the mandible towards the chest.
+    vec2 pivot=vec2(177.,192.);
+    vec2 destination=pivot+vec2(-2.,4.)*r;
+    float theta=.40*r-.035*c;
     float cs=cos(theta),sn=sin(theta);
-    vec2 relative=(crop-destination)/(1.-.035*r);
-    vec2 rotated=vec2(cs*relative.x-sn*relative.y,sn*relative.x+cs*relative.y)+center;
-    float neck=1.-smoothstep(204.,248.,crop.y);
-    // The long ponytail is a secondary mass, not part of the rotating skull.
-    neck*=1.-smoothstep(222.,292.,crop.x)*smoothstep(170.,209.,crop.y);
+    vec2 relative=crop-destination;
+    vec2 rotated=vec2(cs*relative.x-sn*relative.y,sn*relative.x+cs*relative.y)+pivot;
+    float neck=1.-smoothstep(192.,239.,crop.y);
+    neck*=1.-smoothstep(226.,290.,crop.x)*smoothstep(177.,218.,crop.y);
     vec2 baseCrop=mix(crop,rotated,neck);
+    // Only outer loose locks move, with roots and facial features fixed.
+    float freeLock=region(baseCrop,vec2(91.,186.),vec2(21.,41.))*smoothstep(146.,183.,baseCrop.y);
+    baseCrop.x-=uMotion*(sin(uTime*.94+baseCrop.y*.045)*1.8+uWind*1.3)*freeLock;
+    baseCrop.y-=uMotion*sin(uTime*.82+1.2)*.8*freeLock;
     vec2 basePx=(baseCrop+vec2(330.,-45.))/cropScale;
     vec2 baseUV=basePx/vec2(1208.,1302.);
     vec4 baseInk=texture(uIone,baseUV);
@@ -537,6 +544,13 @@ void main(){
     }
     ink=blendCel(ink,blend,headMask);
   }
+  // Soft reflected light follows the illustrated highlights, never a
+  // screen-wide flash. Preserve ink lines and painted shadows.
+  float lightPatch=region(p,vec2(1420.,242.),vec2(190.,145.))
+    +.48*region(p,vec2(1430.,365.),vec2(115.,66.));
+  float highlight=smoothstep(.27,.72,max(ink.r,max(ink.g,ink.b)));
+  float light=clamp(lightPatch,0.,1.)*highlight*uCharacterLight;
+  ink.rgb+=vec3(.09,.046,.12)*light;
   // Two moving fields, restricted to violet cloth below the waist and away from skin.
   // Preserve painted folds while bringing out the gold-white star filaments.
   float violet=smoothstep(.02,.15,ink.b-ink.g)*smoothstep(.035,.16,ink.b-ink.r)*smoothstep(.2,.48,ink.b);

@@ -77,3 +77,25 @@ export function companionPoseAt(worldTime:number,environment:number,enabled=true
     tail:strength*pulse(worldTime,29,10,1.8)
   };
 }
+
+// Slow, character-specific secondary motion. All channels use existing
+// simulation clocks and preserve the reading/page/celestial choreography.
+export interface LivingCharacterPose {breath:number;companionAttention:number;blink:number;light:number}
+export function livingCharacterAt(time:number,worldTime:number,motion:number,environment:number,attention:AttentionPose,companion:boolean,attentionEnabled:boolean,cosmicOpacity:number):LivingCharacterPose {
+  if(!Number.isFinite(time)||!Number.isFinite(worldTime))return {breath:0,companionAttention:0,blink:0,light:0};
+  const m=clamp01(motion), e=clamp01(environment);
+  // A slow inhale/exhale with a tiny offset in its rhythm; no body translation.
+  const breath=m*(.82*Math.sin(time*.99)+.18*Math.sin(time*1.98-.8));
+  // The tail's dream twitch occasionally draws her attention to the rug.
+  // Fade out if a book or astronomical event already owns her attention.
+  const phase=((worldTime%58)+58)%58-10.45;
+  const notice=phase>0&&phase<3.6?poseEase(phase/1.1)*poseEase((3.6-phase)/1.25):0;
+  const companionAttention=companion&&attentionEnabled&&m>0&&e>0?notice*(1-attention.reading)*(1-attention.celestial):0;
+  // Infrequent longer restful eyelid closure, rather than a new facial cel.
+  const blinkPhase=((time%43)+43)%43-22;
+  const slowBlink=blinkPhase>0&&blinkPhase<.68?poseEase(blinkPhase/.20)*poseEase((.68-blinkPhase)/.28):0;
+  const blink=m>0?Math.max(blinkEnvelope(time),attention.transitionBlink,slowBlink):0;
+  // Low-amplitude violet bounce from the scene; never coupled to microphone input.
+  const light=e*clamp01(.13+.08*Math.sin(worldTime*.83)+.65*clamp01(cosmicOpacity));
+  return {breath,companionAttention,blink,light};
+}
