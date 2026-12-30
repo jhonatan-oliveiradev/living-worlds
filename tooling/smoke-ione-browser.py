@@ -54,6 +54,19 @@ try:
   assert not ImageChops.difference(crop(before),crop(page.screenshot())).getbbox(), 'zero restores the paused render'
   page.locator('#cinematic').evaluate("(el)=>{el.value=65;el.dispatchEvent(new Event('input'))}")
   page.wait_for_function('document.querySelector("#status").value.includes("Cinema: 65%")')
+  # Preview-only spectrum slider exercises the same WebGL/audio-zone uniforms.
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({audioStrength:{value:100},dressAudio:{value:100},skyAudio:{value:0},starAudio:{value:0},ambientAudio:{value:0}})")
+  assert page.locator('#audioStrength').input_value()=='100'
+  assert page.locator('#skyAudio').input_value()=='0'
+  silent=page.screenshot()
+  page.locator('#test-band').select_option('bass')
+  page.locator('#test').evaluate("(el)=>{el.value=100;el.dispatchEvent(new Event('input'))}")
+  page.wait_for_function('document.querySelector("#status").value.includes("Bands B/M/T: 100.0 / 0.0 / 0.0")')
+  assert ImageChops.difference(crop(silent),crop(page.screenshot())).getbbox(), 'bass must visibly affect the dress'
+  page.evaluate("wallpaperPropertyListener.applyUserProperties({audioStrength:{value:0}})")
+  page.wait_for_function('document.querySelector("#status").value.includes("Strength: 0%")')
+  assert not ImageChops.difference(crop(silent),crop(page.screenshot())).getbbox(), 'master zero restores silent frame'
+  page.locator('#test').evaluate("(el)=>{el.value=0;el.dispatchEvent(new Event('input'))}")
   page.set_viewport_size({'width':3840,'height':2160})
   page.evaluate("wallpaperPropertyListener.applyUserProperties({quality:{value:'native'}})")
   page.wait_for_function("document.querySelector('#rig').width>4500 && document.querySelector('#status').value.includes('native')")

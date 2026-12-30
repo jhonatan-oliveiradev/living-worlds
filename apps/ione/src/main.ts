@@ -8,6 +8,7 @@ import { advanceEnvironment, meteorAt, cosmicAt, cosmicKinds, type CosmicTrigger
 import {scenePointer,cursorField,breeze} from './interaction';
 import {cinemaAt,cinematicDefault} from './cinema';
 import {renderSize,overlaySize,defaultQuality,isQualityMode,type QualityMode} from './quality';
+import {AudioEnvelope,audioDefaults,audioControls,previewBands,zoneGains,bandStatus,type Bands,type AudioControls} from './audio';
 import './style.css';
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const stage=el('art'),canvas=el<HTMLCanvasElement>('effects'),ctx=canvas.getContext('2d');
@@ -27,6 +28,8 @@ let manualCosmic:CosmicTrigger|undefined;
 let attentionEnabled=true,manualReading:number|undefined,celestialStart:number|undefined,meteorWasActive=false;
 let environment=.8,events=true,worldTime=0,manualMeteor:number|undefined;
 let motion=.6,starlight=.6,audioEnabled=true,test=0,hostPaused=false,localPaused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const envelope=new AudioEnvelope(),audioSettings:AudioControls={...audioDefaults};
+let testBand='all';
 let rig:Rig|undefined,rigEnabled=true,rigStatus='loading';
 const rigCanvas=el<HTMLCanvasElement>('rig');
 const fallback=()=>{rigCanvas.hidden=true;el('plate').hidden=false;el('companion-fallback').hidden=!companion;};
@@ -34,7 +37,7 @@ function revealRig(){if(rig&&rigEnabled){rigCanvas.hidden=false;el('plate').hidd
 rigCanvas.addEventListener('webglcontextlost',e=>{e.preventDefault();rigStatus='context lost';fallback();});
 rigCanvas.addEventListener('webglcontextrestored',()=>{rig?.dispose();rig=undefined;initRig();});
 async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';renderDirty=true;clock.reset();adaptive.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
-let fps=30,t=0,frame=0,scale=1,px=0,py=0,x=0,y=0,audio=0,targetAudio=0,lastPacket=0,packets=0;
+let fps=30,t=0,frame=0,scale=1,px=0,py=0,x=0,y=0,packets=0;
 let framingState=sceneFraming(innerWidth,innerHeight,framing);
 function resize(){framingState=sceneFraming(innerWidth,innerHeight,framing);scale=framingState.scale;x=Math.max(-framingState.driftX,Math.min(framingState.driftX,x));y=Math.max(-framingState.driftY,Math.min(framingState.driftY,y));el('backdrop').hidden=!framingState.backdrop;stage.dataset.fitAxis=framingState.fitAxis;stage.dataset.panorama=String(framingState.extension>0);stage.style.setProperty('--wing-width',panorama.width+'px');stage.style.setProperty('--wing-overlap',panorama.overlap+'px');rigCanvas.style.left=-framingState.extension+'px';rigCanvas.style.width=(art.width+framingState.extension)+'px';canvas.style.left=rigCanvas.style.left;canvas.style.width=rigCanvas.style.width;el('panorama-wing').hidden=framingState.extension<=0;renderDirty=true;adaptive.reset();paintTransform();schedule();}
 function paintTransform(){stage.style.transform=`translate(-50%,-50%) translate(${framingState.offsetX+x}px,${y}px) scale(${scale})`;}
@@ -58,13 +61,10 @@ function setFraming(value:unknown){
   framing=value;el<HTMLSelectElement>('framing').value=framing;x=y=0;resize();
 }
 function schedule(){if(!frame&&!hostPaused&&!document.hidden)frame=requestAnimationFrame(draw);}
-function reset(){cancelAnimationFrame(frame);frame=0;clock.reset();adaptive.reset();actualFps=0;targetAudio=0;audio=0;schedule();}
+function reset(){cancelAnimationFrame(frame);frame=0;clock.reset();adaptive.reset();actualFps=0;envelope.reset();schedule();}
 const audioBinding=bindWallpaperAudio(samples=>{
   if(hostPaused||localPaused||document.hidden||!audioEnabled)return;
-  const valid=samples.filter(Number.isFinite);
-  if(!valid.length)return;
-  targetAudio=Math.min(1,Math.sqrt(valid.reduce((s,v)=>s+v*v,0)/valid.length)*3);
-  lastPacket=performance.now();packets++;
+  if(envelope.push(samples,performance.now()))packets++;
 });
 bindWallpaperHost({applyUserProperties(p){
   setQuality(p.quality?.value);setFraming(p.framing?.value);
@@ -81,7 +81,8 @@ bindWallpaperHost({applyUserProperties(p){
   if(typeof p.events?.value==='boolean')events=p.events.value;
   if(typeof p.cosmicEvents?.value==='boolean')cosmicEnabled=p.cosmicEvents.value;
   const s=numberProperty(p,'starlight',0,100); if(s!==undefined)starlight=s/100;
-  if(typeof p.audio?.value==='boolean')audioEnabled=p.audio.value;
+  if(typeof p.audio?.value==='boolean'){audioEnabled=p.audio.value;el<HTMLInputElement>('audio').checked=audioEnabled;if(!audioEnabled)envelope.reset();}
+  for(const key of audioControls){const value=numberProperty(p,key,0,100);if(value!==undefined){audioSettings[key]=value;el<HTMLInputElement>(key).value=String(value);}}
   if(typeof p.rig?.value==='boolean'){rigEnabled=p.rig.value;renderDirty=true;el<HTMLInputElement>('rig-toggle').checked=rigEnabled;if(!rigEnabled)fallback();}
   schedule();
 },applyGeneralProperties(p){fps=numberProperty(p,'fps',1,60)??fps;adaptive.reset(true);clock.reset();renderDirty=true;actualFps=0;schedule();},setPaused(p){if(hostPaused!==p){hostPaused=p;pointerActivity=0;pointerAt=-Infinity;reset();}}});
@@ -110,7 +111,9 @@ el<HTMLButtonElement>('cosmic-test').addEventListener('click',()=>{
 });
 el<HTMLButtonElement>('meteor').addEventListener('click',()=>{manualMeteor=worldTime;schedule();});
 range('motion',v=>motion=v);range('starlight',v=>starlight=v);range('test',v=>test=v);
-el<HTMLInputElement>('audio').addEventListener('change',e=>audioEnabled=(e.target as HTMLInputElement).checked);
+for(const key of audioControls)range(key,v=>audioSettings[key]=v*100);
+el<HTMLSelectElement>('test-band').addEventListener('change',e=>{testBand=(e.target as HTMLSelectElement).value;schedule();});
+el<HTMLInputElement>('audio').addEventListener('change',e=>{audioEnabled=(e.target as HTMLInputElement).checked;if(!audioEnabled)envelope.reset();schedule();});
 el<HTMLButtonElement>('pause').addEventListener('click',()=>{localPaused=!localPaused;el('pause').textContent=localPaused?'Play':'Pause';reset();});
 const random=(i:number)=>{const a=Math.sin(i*127.1+311.7)*43758.5453;return a-Math.floor(a)};
 const sky=Array.from({length:50},(_,i)=>({x:45+random(i+1)*1710,y:12+random(i+71)*360,phase:random(i+170)*6.28}));
@@ -140,19 +143,24 @@ function draw(now:number){
   pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
   const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect(),framingState.extension);
   const wind=breeze(worldTime)*environment;
-  if(now-lastPacket>500)targetAudio=0;
-  audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
+  const nativeBands=envelope.update(now,dt,audioSettings.audioSensitivity/100,audioEnabled&&!localPaused);
+  const sim=preview&&audioEnabled?previewBands(test,testBand):previewBands(0,'all');
+  const bands=nativeBands.map((v,i)=>Math.max(v,sim[i])) as Bands;
+  const pulse=Math.max(envelope.pulse,sim[0]*.6);
+  const zones=zoneGains(audioSettings,audioEnabled);
+  const dress=(bands[0]*.7+bands[1]*.3)*zones[0],treble=bands[2]*zones[2],ambient=(bands[0]*.65+bands[1]*.35)*zones[3];
+
   x=ease(x,localPaused?0:px*framingState.driftX*motion,dt);y=ease(y,localPaused?0:py*framingState.driftY*motion,dt);paintTransform();
-  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,cinematic,cinema,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
+  if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,bands,pulse,zones,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,cinematic,cinema,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
   if(ctx){
     ctx.clearRect(-framingState.extension,0,art.width+framingState.extension,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.
     if(!rigEnabled||rigStatus!=='ready')for(const s of sky){const v=Math.pow(.5+.5*Math.sin(worldTime*.45+s.phase),6);glow(s.x,s.y,3+v*2,.45*v*starlight*environment,'203,192,255');}
-    if(!rigEnabled||rigStatus!=='ready')for(const p of hem){const v=Math.pow(.5+.5*Math.sin(t*.75+p.phase),5);glow(p.x+Math.sin(t*.22+p.phase)*5*motion,p.y+Math.cos(t*.3+p.phase)*4*motion,4+v*4,(.45+.35*audio)*v*starlight,'218,160,255');}
-    if(!rigEnabled||rigStatus!=='ready')for(let i=0;i<tights.length;i++){const [a,b]=tights[i];const v=Math.pow(.5+.5*Math.sin(t*1.15+i*1.7),12);glow(a,b,4+2*audio,v*(.5+.4*audio)*starlight,'255,220,158');}
+    if(!rigEnabled||rigStatus!=='ready')for(const p of hem){const v=Math.pow(.5+.5*Math.sin(t*.75+p.phase),5);glow(p.x+Math.sin(t*.22+p.phase)*5*motion,p.y+Math.cos(t*.3+p.phase)*4*motion,4+v*4,(.45+.75*dress)*v*starlight,'218,160,255');}
+    if(!rigEnabled||rigStatus!=='ready')for(let i=0;i<tights.length;i++){const [a,b]=tights[i];const v=Math.pow(.5+.5*Math.sin(t*1.15+i*1.7),12);glow(a,b,4+3*treble,v*(.5+.8*treble)*starlight,'255,220,158');}
     const polish=rigEnabled&&rigStatus==='ready'?cinematic:0;
-    glow(1586,624,85,(.07+.055*Math.sin(worldTime*.8)+audio*.17)*starlight*environment*(1-.45*polish),'234,167,255');
-    glow(1708,533,105,(.04+.025*Math.sin(worldTime*2.2)+audio*.08)*starlight*environment*(1-.45*polish),'255,185,105');
+    glow(1586,624,85,(.07+.055*Math.sin(worldTime*.8)+ambient*.35)*starlight*environment*(1-.45*polish),'234,167,255');
+    glow(1708,533,105,(.04+.025*Math.sin(worldTime*2.2)+ambient*.16)*starlight*environment*(1-.45*polish),'255,185,105');
     // Sparse foreground motes drift through the room, not pinned to the sky painting.
     for(let i=0;i<19;i++){const phase=random(i+601)*6.28;
       const a=110+random(i+500)*530+Math.sin(worldTime*.18+phase)*18+wind*9;
@@ -182,11 +190,13 @@ function draw(now:number){
     ctx.globalCompositeOperation='source-over';
   }
   if(preview)el<HTMLButtonElement>('reading').disabled=!attentionEnabled||motion<=0||localPaused||attention.mode!=='observing';
-  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'} · Cinema: ${Math.round(cinematic*100)}%\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
+  const audioSource=!audioEnabled?'off':preview&&test>0?'test':!audioBinding.available?'unavailable':now-envelope.received>350?'waiting':'native';
+  const audioInfo=`Audio: ${audioSource} · ${packets} packets\nRaw B/M/T: ${bandStatus(envelope.raw)}%\nBands B/M/T: ${bandStatus(bands)}% · Pulse: ${Math.round(pulse*100)}%\nStrength: ${Math.round(audioSettings.audioStrength)}%`;
+  if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'} · Cinema: ${Math.round(cinematic*100)}%\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\n${audioInfo}`;
   const renderInfo=`${rigEnabled&&rigStatus==='ready'?rigCanvas.width+' × '+rigCanvas.height:'static'} · ${quality}${quality==='adaptive'?' '+(adaptive.level+1)+'/4':''}`;
   if(preview)status.value+=`\nRender: ${renderInfo} · ${framingState.extension>0?'panorama':framing}\nObserved: ${actualFps?Math.round(actualFps)+' FPS':'—'}`;
   if(diagnostics&&(now-lastDiagnostics>500)){
-    runtime.value=`IONE · Runtime diagnostics\nRender: ${renderInfo}\nFrame rate: ${actualFps?Math.round(actualFps)+' / ':''}${fps} FPS cap\nFraming: ${framingState.extension>0?'panorama':framing} · Audio: ${packets} packets`;
+    runtime.value=`IONE · Runtime diagnostics\nRender: ${renderInfo}\nFrame rate: ${actualFps?Math.round(actualFps)+' / ':''}${fps} FPS cap\nFraming: ${framingState.extension>0?'panorama':framing}\n${audioInfo}`;
     lastDiagnostics=now;
   }
   if(!localPaused)schedule();

@@ -24,6 +24,48 @@
         "type": "bool",
         "value": true
       },
+      "audioSensitivity": {
+        "text": "Audio sensitivity",
+        "type": "slider",
+        "value": 70,
+        "min": 0,
+        "max": 100
+      },
+      "audioStrength": {
+        "text": "Audio strength",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "dressAudio": {
+        "text": "Dress audio response",
+        "type": "slider",
+        "value": 100,
+        "min": 0,
+        "max": 100
+      },
+      "skyAudio": {
+        "text": "Sky audio response",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      },
+      "starAudio": {
+        "text": "Star audio response",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "ambientAudio": {
+        "text": "Ambient audio response",
+        "type": "slider",
+        "value": 55,
+        "min": 0,
+        "max": 100
+      },
       "rig": {
         "text": "Experimental character rig",
         "type": "bool",

@@ -6,7 +6,7 @@
 </main>
 <output id="runtime" hidden></output>
 <aside id="panel" hidden>
-<strong>IONE · Living Observatory 15</strong>
+<strong>IONE · Living Observatory 16</strong>
 <label>Experimental rig <input id="rig-toggle" type="checkbox" checked></label>
 <label>Quality <select id="quality"><option value="eco">Eco</option><option value="balanced" selected>Balanced</option><option value="adaptive">Adaptive</option><option value="native">Native</option></select></label>
 <label>Framing <select id="framing"><option value="auto" selected>Auto</option><option value="fit">Full artwork</option><option value="fill">Fill display</option></select></label>
@@ -23,6 +23,13 @@
 <label>Cinematic lighting <input id="cinematic" type="range" min="0" max="100" value="65"></label>
 <label>Starlight <input id="starlight" type="range" min="0" max="100" value="60"></label>
 <label>Audio response <input id="audio" type="checkbox" checked></label>
+<label>Audio sensitivity <input id="audioSensitivity" type="range" min="0" max="100" value="70"></label>
+<label>Audio strength <input id="audioStrength" type="range" min="0" max="100" value="85"></label>
+<label>Dress audio response <input id="dressAudio" type="range" min="0" max="100" value="100"></label>
+<label>Sky audio response <input id="skyAudio" type="range" min="0" max="100" value="65"></label>
+<label>Star audio response <input id="starAudio" type="range" min="0" max="100" value="85"></label>
+<label>Ambient audio response <input id="ambientAudio" type="range" min="0" max="100" value="55"></label>
+<label>Test frequency <select id="test-band"><option value="all">All bands</option><option value="bass">Bass</option><option value="mid">Mid</option><option value="treble">Treble</option></select></label>
 <label>Audio test <input id="test" type="range" min="0" max="100" value="0"></label>
 <button id="reading">Test reading &amp; page turn</button>
 <button id="meteor">Test shooting star</button>

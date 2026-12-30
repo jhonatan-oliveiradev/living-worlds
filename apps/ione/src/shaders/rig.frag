@@ -11,7 +11,9 @@ uniform vec4 uPlacement;
 uniform float uTime;
 uniform float uMotion;
 uniform float uStarlight;
-uniform float uAudio;
+uniform vec3 uAudioBands; // bass, mid, treble (smoothed, normalized)
+uniform float uAudioPulse;
+uniform vec4 uAudioZones; // dress, sky, stars, ambient (includes master strength)
 uniform float uBlink;
 uniform vec2 uPointer;
 uniform float uWorldTime;
@@ -190,6 +192,10 @@ vec3 environment(vec2 p,vec3 bg){
     vec2 cell=floor(p/17.);vec2 pos=fract(p/17.)-vec2(hash(cell+3.),hash(cell+21.));
     float star=exp(-dot(pos,pos)*760.)*step(.87,hash(cell))*pow(.5+.5*sin(t*1.25+hash(cell+8.)*6.283),3.);
     bg+=vec3(.52,.42,.86)*star*safe*ribbon*uSkyRadiance*strength;
+    // Respond to music in the existing luminosity mask, not the dome or mountains.
+    float response=uAudioZones.y*(.65*uAudioBands.x+.35*uAudioBands.y);
+    bg+=vec3(.22,.10,.38)*response*safe*core*(.35+.65*rise)*uSkyRadiance*strength;
+    bg+=vec3(.40,.31,.64)*star*safe*ribbon*uAudioBands.z*uAudioZones.y*uStarlight*strength;
     bg=cosmicSky(p,bg,safe+(sky-safe)*step(3.5,uCosmicKind));
     // A short shooting star behind the dome, with geometric window and colour occlusion.
     if(uMeteorOpacity>0.){
@@ -221,11 +227,13 @@ vec3 environment(vec2 p,vec3 bg){
     vec3 galaxy=texture(uPlate,(orbCenter+swirl)/uSize).rgb;
     bg=mix(bg,galaxy,orbMask*.88);
     bg+=vec3(.11,.045,.15)*orbMask*(.5+.5*sin(t*.9))*strength*uStarlight;
+    bg+=vec3(.33,.14,.44)*orbMask*(.7*uAudioBands.x+.3*uAudioBands.y)*uAudioZones.w*strength*uStarlight;
   }
   // Lantern glass and the pool of reflected warm light breathe at different frequencies.
   float flame=region(p,vec2(1699.,551.),vec2(37.,65.));
   float flicker=mix(.5+.24*sin(t*3.1)+.15*sin(t*5.3+1.7)+.11*sin(t*8.1),uCinemaLantern,uCinematic);
   bg+=vec3(.28,.14,.04)*flame*warmMask(bg)*flicker*strength*uStarlight;
+  bg+=vec3(.22,.10,.025)*flame*warmMask(bg)*uAudioBands.y*uAudioZones.w*strength*uStarlight;
   float reflection=region(p,vec2(1550.,767.),vec2(178.,38.));
   bg+=vec3(.065,.028,.008)*reflection*flicker*strength*uStarlight;
   return bg;
@@ -259,7 +267,7 @@ vec3 cinemaPlate(vec2 p,vec3 bg){
   float lamp=region(p,vec2(1630.,760.),vec2(220.,64.));
   float sky=region(p,vec2(670.,736.),vec2(600.,74.));
   float polish=smoothstep(.055,.36,luma);
-  vec3 bounce=vec3(.17,.052,.29)*dress*uNebulaRadiance*(.76+.24*uAudio)
+  vec3 bounce=vec3(.17,.052,.29)*dress*uNebulaRadiance*(.76+.24*uAudioBands.x*uAudioZones.x)
     +vec3(.24,.13,.04)*lamp*uCinemaLantern
     +uCinemaColor*sky*uCinemaEvent*.28;
   bg=softLight(bg,bounce*floorMask*polish*strength);
@@ -279,7 +287,7 @@ vec3 cinemaSubject(vec2 p,vec3 c){
   vec3 skyTint=mix(vec3(.11,.09,.22),uCinemaColor*.30,uCinemaEvent);
   vec3 lighting=skyTint*clamp(rim,0.,1.)*uStarlight
     +vec3(.19,.085,.024)*warm*uCinemaLantern
-    +vec3(.095,.038,.14)*lower*uNebulaRadiance*(.76+.24*uAudio);
+    +vec3(.095,.038,.14)*lower*uNebulaRadiance*(.76+.24*uAudioBands.x*uAudioZones.x);
   return softLight(c,lighting*uCinematic);
 }
 // Landmark mesh authored on the two approved head cels (art-space crop
@@ -530,6 +538,8 @@ vec3 westGallery(vec2 p){
   vec2 d=fract(p/19.)-vec2(hash(cell+3.),hash(cell+21.));
   float star=exp(-dot(d,d)*650.)*step(.90,hash(cell))*pow(.5+.5*sin(t*1.17+hash(cell+8.)*6.283),4.);
   base+=vec3(.48,.36,.70)*star*sky*uEnvironment*uStarlight;
+  base+=vec3(.22,.10,.38)*sky*belt*(.4+.6*gas)*(.65*uAudioBands.x+.35*uAudioBands.y)*uAudioZones.y*uSkyRadiance*uEnvironment;
+  base+=vec3(.40,.31,.64)*star*sky*uAudioBands.z*uAudioZones.y*uStarlight*uEnvironment;
   // Maintain the same cinematic palette and floor reflections as the main room.
   if(uCinematic>0.){
     float floorMask=smoothstep(651.,705.,p.y);
@@ -641,21 +651,31 @@ void main(){
   float hem=clamp(region(q,vec2(.72,.76),vec2(.30,.26))+region(q,vec2(.14,.79),vec2(.16,.19))+region(q,vec2(.38,.89),vec2(.18,.11)),0.,1.);
   if(hem*violet*uNebulaRadiance>0.){
   float gas=cloud(q*vec2(19.,13.)+vec2(sin(uTime*.38)*.75,-uTime*.23));
-  float stream=cloud(q*vec2(41.,27.)+vec2(uTime*.31,-uTime*.17));
+  float bass=uAudioBands.x*uAudioZones.x;
+  float mid=uAudioBands.y*uAudioZones.x;
+  float pulse=uAudioPulse*uAudioZones.x;
+  // Smooth mid-band phase displacement widens and moves luminous filaments;
+  // no geometry deformation or changes to the character's silhouette.
+  float stream=cloud(q*vec2(41.,27.)+vec2(uTime*.31+mid*.38,-uTime*.17-mid*.24));
   float veil=smoothstep(.25,.75,gas)*hem*violet;
-  float filament=pow(max(0.,1.-abs(stream-.54)*5.1),3.)*veil;
+  float filament=pow(max(0.,1.-abs(stream-.54)*(5.1-mid*1.7)),3.)*veil;
   vec3 nebula=mix(vec3(.60,.20,1.),vec3(.38,.70,1.),smoothstep(.38,.76,gas));
   float radiance=uNebulaRadiance*(.50+.50*uStarlight);
-  ink.rgb+=nebula*veil*(.34+.21*uAudio)*radiance;
-  ink.rgb+=vec3(.44,.25,.65)*filament*(.40+.30*uAudio)*radiance;
+  ink.rgb+=nebula*veil*.34*radiance;
+  // A broad, soft violet radiance expands on bass peaks. Headroom preserves ink.
+  float glowMask=hem*violet*smoothstep(.13,.65,gas);
+  ink.rgb=softLight(ink.rgb,nebula*glowMask*(.68*bass+.40*pulse)*radiance);
+  ink.rgb+=vec3(.44,.25,.65)*filament*.40*radiance;
+  ink.rgb=softLight(ink.rgb,vec3(.62,.36,.86)*filament*(.82*mid+.30*pulse)*radiance);
   float existingStar=smoothstep(.78,.99,max(ink.r,ink.b))*smoothstep(.44,.78,ink.g)*hem*violet;
-  ink.rgb+=vec3(.26,.17,.36)*existingStar*pow(.5+.5*sin(uTime*1.9+hash(floor(q*100.))*6.283),3.)*radiance;
+  ink.rgb+=vec3(.26,.17,.36)*existingStar*pow(.5+.5*sin(uTime*1.9+hash(floor(q*100.))*6.283),3.)*radiance*(1.+1.1*uAudioBands.z*uAudioZones.x);
   }
   // Stars on tights: enhance actual bright gold pixels rather than painting over skin.
   float legs=region(q,vec2(.35,.60),vec2(.18,.22));
   float gold=smoothstep(.025,.13,ink.r-ink.b)*smoothstep(.73,.94,ink.r)*smoothstep(.60,.83,ink.g);
   float twinkle=pow(.5+.5*sin(uTime*1.45+hash(floor(q*110.))*6.283),4.);
-  ink.rgb+=vec3(.35,.23,.08)*gold*legs*twinkle*(.65+.35*uAudio)*uStarlight;
+  ink.rgb+=vec3(.35,.23,.08)*gold*legs*twinkle*.65*uStarlight;
+  ink.rgb+=vec3(.8,.50,.18)*gold*legs*(.20+.80*twinkle)*uAudioBands.z*uAudioZones.z*uStarlight;
   ink.rgb=cinemaSubject(p,ink.rgb);
   }
   // Feet stay in place; subtle broad contact shadow on floor, behind the sprite.

@@ -37,6 +37,10 @@ gl('glUseProgram',None,[U])(prog)
 loc=lambda n:gl('glGetUniformLocation',I,[U,S])(prog,n.encode())
 def u1(n,v):gl('glUniform1f',None,[I,F])(loc(n),v)
 def u2(n,a,b):gl('glUniform2f',None,[I,F,F])(loc(n),a,b)
+def audio(bands,zones,pulse=0.):
+ gl('glUniform3f',None,[I,F,F,F])(loc('uAudioBands'),*bands)
+ gl('glUniform4f',None,[I,F,F,F,F])(loc('uAudioZones'),*zones)
+ u1('uAudioPulse',pulse)
 for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone','ione-seated.webp'),('uBlinkTexture','ione-blink.webp'),('uCat','companion.webp'),('uReadTexture','ione-reading.webp'),('uWest','observatory-west.webp')]):
  img=Image.open(root/'public/art'/path).convert('RGBA');data=img.tobytes();tex=U()
  gl('glGenTextures',None,[I,C.POINTER(U)])(1,C.byref(tex));gl('glActiveTexture',None,[U])(0x84C0+unit);gl('glBindTexture',None,[U,U])(0x0DE1,tex)
@@ -44,7 +48,7 @@ for unit,(name,path) in enumerate([('uPlate','observatory-clean.webp'),('uIone',
  gl('glTexImage2D',None,[U,I,I,I,I,I,U,U,P])(0x0DE1,0,0x1908,img.width,img.height,0,0x1908,0x1401,C.cast(C.c_char_p(data),P))
  gl('glUniform1i',None,[I,I])(loc(name),unit)
 u2('uSize',w,h);u2('uRenderSize',w,h);gl('glUniform4f',None,[I,F,F,F,F])(loc('uPlacement'),900,105,704,759)
-u1('uMotion',.9);u1('uStarlight',.8);u1('uAudio',.65);u1('uNebulaRadiance',.85);u1('uSkyRadiance',.85);u1('uCompanion',1.)
+u1('uMotion',.9);u1('uStarlight',.8);u1('uNebulaRadiance',.85);u1('uSkyRadiance',.85);u1('uCompanion',1.)
 vao=U();gl('glGenVertexArrays',None,[I,C.POINTER(U)])(1,C.byref(vao));gl('glBindVertexArray',None,[U])(vao)
 gl('glViewport',None,[I,I,I,I])(0,0,w,h)
 if len(sys.argv)>1 and sys.argv[1]=='--panorama':
@@ -68,6 +72,14 @@ if len(sys.argv)>1 and sys.argv[1]=='--panorama':
   assert delta < .5,(width,delta)
   if extension:
    assert sum(ImageStat.Stat(image.crop((0,0,extension,h))).stddev)>30
+   audio((.85,.65,.5),(0.,1.,0.,0.))
+   gl('glDrawArrays',None,[U,I,I])(4,0,3)
+   gl('glReadPixels',None,[I,I,I,I,U,U,P])(0,0,width,h,0x1908,0x1401,data)
+   audible=Image.frombytes('RGBA',(width,h),data.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB')
+   wing_delta=sum(ImageStat.Stat(ImageChops.difference(image.crop((0,0,extension,400)),audible.crop((0,0,extension,400)))).mean)/3
+   assert wing_delta>1.,(width,wing_delta)
+   print(f'{width} × {h}: west wing audio mean RGB delta {wing_delta:.3f}')
+   audio((0.,0.,0.),(0.,0.,0.,0.))
   print(f'{width} × {h}: original registered area mean RGB delta {delta:.4f}')
   if len(sys.argv)>2:image.save(Path(sys.argv[2])/f'panorama-{width}.png')
   assert egl('eglMakeCurrent',U,[P,P,P,P])(d,surf,surf,ctx)
@@ -111,7 +123,7 @@ if len(sys.argv)>2 and sys.argv[1]=='--video':
   for i in range(90):
    t=i/15
    u1('uTime',t);u1('uWorldTime',t*.8);u1('uEnvironment',.8)
-   u1('uAudio',0.);u1('uBlink',max(0.,1-abs(t-2.8)/.115))
+   u1('uBlink',max(0.,1-abs(t-2.8)/.115))
    p=(t-2.)/1.8
    opacity=max(0.,min(1.,p*8,(1-p)*5))
    u1('uMeteorProgress',max(0.,min(1.,p)));u1('uMeteorOpacity',opacity*opacity*(3-2*opacity))
@@ -253,3 +265,34 @@ assert changed(cinema_mint,cinema_crimson,(1320,160,1440,280))>100
 assert mean_delta(cinema_max,dict(cosmic)['aion'],(1280,115,1540,305))<15
 assert mean_delta(cinema_rest,reading,(0,0,w,h))<8
 print('GLES3: forty-eight total frames; cinematic zero identity, local colour transfer, floor and subject lighting, highlight restraint.')
+# One frozen scene, independently isolated frequency and response zones.
+def audio_frame(bands,zones,pulse=0.):
+ audio(bands,zones,pulse)
+ return render_controls(.85,.85,1.,reading=1.,cinema=0.)
+silent=audio_frame((0.,0.,0.),(1.,1.,1.,1.))
+off=audio_frame((1.,1.,1.),(0.,0.,0.,0.),1.)
+assert silent==off,'zero strength must retain the exact silent frame'
+dress_bass=audio_frame((1.,0.,0.),(1.,0.,0.,0.),.6)
+dress_mid=audio_frame((0.,1.,0.),(1.,0.,0.,0.))
+sky_only=audio_frame((1.,1.,.8),(0.,1.,0.,0.))
+star_only=audio_frame((0.,0.,1.),(0.,0.,1.,0.))
+ambient_only=audio_frame((1.,1.,0.),(0.,0.,0.,1.))
+for name,frame,rect,min_pixels in [
+ ('dress bass',dress_bass,(1210,570,1480,800),2000),
+ ('dress mid',dress_mid,(1210,570,1480,800),500),
+ ('sky bands',sky_only,(280,50,650,300),1000),
+ ('tights treble',star_only,(1030,450,1250,700),15),
+ ('ambient',ambient_only,(1530,540,1650,670),500)]:
+ n=changed(silent,frame,rect); print(name,n,'changed pixels'); assert n>min_pixels,(name,n)
+ assert mean_delta(silent,frame,(1360,235,1377,255))<.2,(name,'face protected')
+ assert changed(silent,frame,(856,813,898,831))==0,(name,'cat paws protected')
+assert changed(silent,dress_bass,(280,50,650,300))==0
+assert changed(silent,sky_only,(1210,570,1480,800))==0
+assert changed(silent,star_only,(280,50,650,300))==0
+assert changed(silent,ambient_only,(1210,570,1480,800))==0
+assert mean_delta(silent,dress_bass,(1210,570,1480,800))>3
+audio_output=os.environ.get('IONE_AUDIO_QA') or (sys.argv[1] if len(sys.argv)>1 else None)
+if audio_output:
+ for name,frame in [('audio-silent',silent),('audio-dress-bass',dress_bass),('audio-dress-mid',dress_mid),('audio-sky',sky_only),('audio-treble',star_only),('audio-ambient',ambient_only)]:
+  Image.frombytes('RGBA',(w,h),frame).transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(Path(audio_output)/f'{name}.png')
+print('GLES3: independent audio zones, zero-strength identity and protected face/companion passed.')

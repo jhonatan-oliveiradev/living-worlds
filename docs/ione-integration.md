@@ -184,3 +184,56 @@ at the illustrated join are inherent to the two separate plates.
   not launch because the environment lacks Chromium's executable. Windows
   acceptance still required; inspect the join near the left column, cat/boots,
   native audio, pointer behavior, and GPU usage on the real desktop.
+
+## Slice 16 — Frequency-driven audiovisual response (RC.3)
+
+The creator reported that the original single RMS signal was too subtle and
+lacked audio-strength controls. IONE now reads the native 128-bin stereo
+spectrum (64 bins per channel), divides it into broad bass (0–7), mid (8–31)
+and treble (32–63) artistic bands, and uses an adaptive slow reference, noise
+floor, sensitivity gain and frame-rate-independent attack/release envelopes.
+A bass onset envelope brings out impacts without strobing. No microphone
+capture, playback, soundtrack or additional rendering pass is introduced.
+
+Six new properties (23 total):
+- Audio sensitivity (70): gain for faint native signals.
+- Audio strength (85): master visual response.
+- Dress audio response (100): local soft radiance and bass pulse; mid frequencies
+  shift and widen the light filaments, treble twinkles on the existing fabric.
+- Sky audio response (65): masked galactic radiance and high-frequency shimmer,
+  including the west gallery.
+- Star audio response (85): treble-driven gold glints on the tights.
+- Ambient audio response (55): local sphere and lantern luminosity.
+
+All audio controls are bounded; zero master or audio off restores the silent
+visuals, and each zone can be independently disabled. The shape of the dress,
+eyes, face and cat rig are not driven by audio. Selected source-light masks
+still govern the sky, fabric, stars and ambient lights, and existing radiance,
+starlight and environment controls continue to influence those effects.
+Static fallback has only limited particle/glow effects; the intended experience
+uses the WebGL rig.
+
+Runtime diagnostics report the native/test/off/waiting/unavailable source,
+valid packet count, raw and smoothed B/M/T levels, pulse and master strength.
+A silent stream can still deliver packets. Browser preview includes a test
+frequency selector and normalized test intensity, which bypasses native
+sensitivity by design; no synthetic input is used in the normal desktop mode.
+
+After syncing the RC.3 package to the existing IONE editor copy, restart
+Wallpaper Engine and reapply. Enable Audio response and native audio recording;
+select Framing → Auto; play system audio and inspect diagnostics. The newly
+added values default safely while the sync preserves existing compatible values.
+If raw and normalized bands are zero while music plays, verify capture device
+settings rather than compensating with brightness. If raw is nonzero but low,
+increase sensitivity, then strength and the relevant zones. Native Windows
+acceptance remains necessary.
+
+Validation: 62 Node tests, TypeScript and Vite production build; 48 original
+GLES3 regression frames and seven matched audio frames; silence and master-zero
+are pixel-identical, with independently isolated dress bass/mid, sky, tights
+and ambient changes and protected opaque face/paw samples. Six render-size
+checks and two panorama widths passed, including a measurable audio response
+in the west wing. Final RC.3 was synchronized and verified against a simulated
+editor project (23 properties). Chromium smoke test is updated but the browser
+binary is absent in the execution environment; Windows audio capture and
+GPU performance still need desktop validation.

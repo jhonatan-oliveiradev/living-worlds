@@ -21,7 +21,7 @@ test('IONE release contains exact allowlisted assets, is reproducible and detect
  const {root}=await fixture();
  try{
   const dir=await packageIone(root);
-  assert.match(basename(dir),/^ione-0\.1\.0-rc\.2-[a-f0-9]{12}$/);
+  assert.match(basename(dir),/^ione-0\.1\.0-rc\.3-[a-f0-9]{12}$/);
   assert.equal(await packageIone(root),dir);
   assert.deepEqual((await readdir(dir)).sort(),['art','assets','index.html','ione-preview.jpg','project.json']);
   assert.equal((await readdir(join(dir,'art'))).length,7);
@@ -39,14 +39,14 @@ test('synchronization preserves editor identity, compatible user values and unre
   const manifest=JSON.parse(await readFile(join(editor,'project.json'),'utf8'));
   manifest.workshopid='123';manifest.description='Custom description';manifest.general.properties.quality.value='eco';manifest.general.properties.cinematic.value=999;
   manifest.general.properties.audio.value=false;manifest.general.properties.custom={type:'bool',value:true};
-  delete manifest.general.properties.framing;await writeFile(join(editor,'project.json'),JSON.stringify(manifest));
+  delete manifest.general.properties.framing;delete manifest.general.properties.audioStrength;manifest.general.properties.dressAudio.value=42;await writeFile(join(editor,'project.json'),JSON.stringify(manifest));
   await writeFile(join(editor,'assets/index-old.js'),'old');await writeFile(join(editor,'index.html'),'<title>IONE</title><script defer src="./assets/index-old.js"></script>');
   await writeFile(join(editor,'preview.jpg'),'editor thumbnail');
   const result=await syncIone(editor,release,root);
   const next=JSON.parse(await readFile(join(editor,'project.json'),'utf8'));
   assert.equal(next.workshopid,'123');assert.equal(next.description,'Custom description');
   assert.equal(next.general.properties.quality.value,'eco');assert.equal(next.general.properties.cinematic.value,65);
-  assert.equal(next.general.properties.audio.value,false);assert.equal(next.general.properties.framing.value,'auto');
+  assert.equal(next.general.properties.audio.value,false);assert.equal(next.general.properties.audioStrength.value,85);assert.equal(next.general.properties.dressAudio.value,42);assert.equal(next.general.properties.framing.value,'auto');
   assert.equal(next.general.supportsaudioprocessing,true);assert.ok(next.general.properties.custom.value);
   assert.equal(await readFile(join(result.backup,'assets/index-old.js'),'utf8'),'old');
   assert.ok(!(await readdir(join(editor,'assets'))).includes('index-old.js'));
