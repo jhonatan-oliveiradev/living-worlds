@@ -1,0 +1,21 @@
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#100c20}body{font:13px system-ui;color:#f5edf9}#scene{position:fixed;inset:0;overflow:hidden}#art{position:absolute;left:50%;top:50%;width:1817px;height:866px;transform-origin:center;will-change:transform}#plate,#rig,#effects{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none}#panel{position:fixed;bottom:16px;left:16px;width:min(270px,calc(100vw - 32px));padding:16px;background:#171324e8;border:1px solid #b997ee40;border-radius:12px;display:grid;gap:12px;backdrop-filter:blur(12px)}#panel[hidden]{display:none}#panel label{display:flex;align-items:center;justify-content:space-between;gap:12px}#panel input{max-width:105px;accent-color:#b69de0}#panel button{background:#342848;color:inherit;border:1px solid #9b85bd66;border-radius:6px;padding:7px;cursor:pointer}#status{font-size:11px;color:#d7c9e8;white-space:pre-line}
+
+#rig[hidden]{display:none}
+
+#backdrop{position:absolute;inset:-5%;width:110%;height:110%;object-fit:cover;filter:blur(38px) brightness(.34);pointer-events:none}#backdrop[hidden]{display:none}
+
+#companion-fallback{position:absolute;left:817px;top:751px;width:180px;height:90px;pointer-events:none;filter:drop-shadow(0 7px 6px #140e26a0)}#companion-fallback[hidden]{display:none}
+#panel{max-height:calc(100vh - 32px);overflow:auto}
+#panel select{max-width:132px;min-width:0;background:#342848;color:inherit;border:1px solid #9b85bd66;border-radius:6px;padding:5px;font:inherit}
+
+/* Only fit framing uses atmospheric edge extension. Fill mode remains crisp. */
+#art[data-fit-axis="x"]{mask-image:linear-gradient(to right,transparent,black 2%,black 98%,transparent)}
+#art[data-fit-axis="y"]{mask-image:linear-gradient(to bottom,transparent,black 2%,black 98%,transparent)}
+#runtime{position:fixed;left:20px;bottom:20px;padding:12px 15px;border:1px solid #b997ee36;background:#171324d9;border-radius:8px;font:12px/1.6 ui-monospace,monospace;white-space:pre-line;pointer-events:none}
+#runtime[hidden]{display:none}
+
+/* The static wing also remains available during WebGL initialization/fallback. */
+#panorama-wing{position:absolute;left:calc(-1 * var(--wing-width,1280px));top:0;width:calc(var(--wing-width,1280px) + var(--wing-overlap,70px));height:100%;pointer-events:none}
+#panorama-wing[hidden]{display:none}
+#art[data-panorama="true"] #plate{mask-image:linear-gradient(to right,transparent 0px,black var(--wing-overlap,70px))}
+#rig,#effects{right:auto}

@@ -18,7 +18,14 @@
     "test": "node --experimental-strip-types --test tooling/*.test.ts",
     "check": "npm run typecheck && npm test && npm run build",
     "wallpaper:sync": "node tooling/sync-wallpaper.mjs",
-    "wallpaper:package": "npm run build && node tooling/package-wallpaper.mjs"
+    "wallpaper:package": "npm run build && node tooling/package-wallpaper.mjs",
+    "dev:ione": "npm run dev -w @living-worlds/ione",
+    "build:ione": "npm run build -w @living-worlds/ione",
+    "preview:ione": "npm run preview -w @living-worlds/ione",
+    "check:ione": "npm run typecheck && npm test && npm run build:ione",
+    "wallpaper:package:ione": "npm run build:ione && node tooling/ione-release.mjs package",
+    "wallpaper:sync:ione": "node tooling/ione-release.mjs sync",
+    "wallpaper:verify:ione": "node tooling/ione-release.mjs verify"
   },
   "devDependencies": {
     "typescript": "5.9.3",

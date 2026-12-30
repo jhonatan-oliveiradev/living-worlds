@@ -1,0 +1,184 @@
+{
+  "title": "IONE \u2014 The Last Observer | Living Worlds",
+  "type": "web",
+  "file": "index.html",
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "motion": {
+        "text": "Character movement",
+        "type": "slider",
+        "value": 60,
+        "min": 0,
+        "max": 100
+      },
+      "starlight": {
+        "text": "Starlight",
+        "type": "slider",
+        "value": 60,
+        "min": 0,
+        "max": 100
+      },
+      "audio": {
+        "text": "Audio response",
+        "type": "bool",
+        "value": true
+      },
+      "audioSensitivity": {
+        "text": "Audio sensitivity",
+        "type": "slider",
+        "value": 70,
+        "min": 0,
+        "max": 100
+      },
+      "audioStrength": {
+        "text": "Audio strength",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "dressAudio": {
+        "text": "Dress audio response",
+        "type": "slider",
+        "value": 100,
+        "min": 0,
+        "max": 100
+      },
+      "skyAudio": {
+        "text": "Sky audio response",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      },
+      "starAudio": {
+        "text": "Star audio response",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "ambientAudio": {
+        "text": "Ambient audio response",
+        "type": "slider",
+        "value": 55,
+        "min": 0,
+        "max": 100
+      },
+      "rig": {
+        "text": "Experimental character rig",
+        "type": "bool",
+        "value": true
+      },
+      "environment": {
+        "text": "Environment motion",
+        "type": "slider",
+        "value": 80,
+        "min": 0,
+        "max": 100
+      },
+      "events": {
+        "text": "Celestial events",
+        "type": "bool",
+        "value": true
+      },
+      "cursor": {
+        "text": "Cursor starlight",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      },
+      "nebulaRadiance": {
+        "text": "Dress nebula radiance",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "skyRadiance": {
+        "text": "Galactic belt radiance",
+        "type": "slider",
+        "value": 85,
+        "min": 0,
+        "max": 100
+      },
+      "companion": {
+        "text": "Sleeping companion",
+        "type": "bool",
+        "value": true
+      },
+      "attention": {
+        "text": "Character attention",
+        "type": "bool",
+        "value": true
+      },
+      "pageTurns": {
+        "text": "Page turns",
+        "type": "bool",
+        "value": true
+      },
+      "cinematic": {
+        "text": "Cinematic lighting",
+        "type": "slider",
+        "value": 65,
+        "min": 0,
+        "max": 100
+      },
+      "cosmicEvents": {
+        "text": "Rare cosmic events",
+        "type": "bool",
+        "value": true
+      },
+      "quality": {
+        "text": "Quality",
+        "type": "combo",
+        "value": "balanced",
+        "options": [
+          {
+            "label": "Eco",
+            "value": "eco"
+          },
+          {
+            "label": "Balanced",
+            "value": "balanced"
+          },
+          {
+            "label": "Adaptive",
+            "value": "adaptive"
+          },
+          {
+            "label": "Native",
+            "value": "native"
+          }
+        ]
+      },
+      "framing": {
+        "text": "Framing",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          {
+            "label": "Auto",
+            "value": "auto"
+          },
+          {
+            "label": "Full artwork",
+            "value": "fit"
+          },
+          {
+            "label": "Fill display",
+            "value": "fill"
+          }
+        ]
+      },
+      "diagnostics": {
+        "text": "Runtime diagnostics",
+        "type": "bool",
+        "value": false
+      }
+    }
+  },
+  "preview": "ione-preview.jpg"
+}
