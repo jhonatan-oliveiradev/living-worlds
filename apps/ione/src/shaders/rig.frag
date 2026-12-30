@@ -1,6 +1,8 @@
 #version 300 es
 precision highp float;
 uniform sampler2D uPlate;
+uniform sampler2D uWest;
+uniform float uPanoramaLeft; // additional visible art-space width, zero in classic mode
 uniform sampler2D uIone;
 uniform sampler2D uBlinkTexture;
 uniform vec2 uSize; // invariant artwork coordinates
@@ -514,10 +516,34 @@ vec4 turningLeaf(vec2 p,vec3 under){
   float nearRim=smoothstep(cover-4.,cover,p.y);
   return vec4(paper,opacity*occlusion*(1.-darkCover*nearRim));
 }
+// Animate only the cool luminous pixels of the painted western gallery;
+// avoid shifting the architecture or running the expensive character rig.
+vec3 westGallery(vec2 p){
+  vec2 uv=(p+vec2(1280.,0.))/vec2(1350.,866.);
+  vec3 base=texture(uWest,uv).rgb;
+  float sky=skyMask(p,base);
+  float t=uWorldTime;
+  float gas=cloud(p/vec2(180.,115.)+vec2(t*.04,-t*.025));
+  float belt=smoothstep(.24,.74,base.b)*smoothstep(.055,.2,base.b-base.g);
+  base+=vec3(.12,.05,.24)*sky*belt*gas*uEnvironment*uStarlight*uSkyRadiance;
+  vec2 cell=floor(p/19.);
+  vec2 d=fract(p/19.)-vec2(hash(cell+3.),hash(cell+21.));
+  float star=exp(-dot(d,d)*650.)*step(.90,hash(cell))*pow(.5+.5*sin(t*1.17+hash(cell+8.)*6.283),4.);
+  base+=vec3(.48,.36,.70)*star*sky*uEnvironment*uStarlight;
+  // Maintain the same cinematic palette and floor reflections as the main room.
+  if(uCinematic>0.){
+    float floorMask=smoothstep(651.,705.,p.y);
+    base=softLight(base,uCinemaColor*floorMask*uCinemaEvent*.13*uCinematic);
+    base*=1.-.06*uCinematic*smoothstep(.3,1.,abs(p.x)/1280.);
+  }
+  return base;
+}
 void main(){
-  vec2 p=vec2(gl_FragCoord.x,uRenderSize.y-gl_FragCoord.y)*(uSize/uRenderSize);
+  vec2 p=vec2(gl_FragCoord.x,uRenderSize.y-gl_FragCoord.y)*(vec2(uSize.x+uPanoramaLeft,uSize.y)/uRenderSize)-vec2(uPanoramaLeft,0.);
+  if(uPanoramaLeft>0.&&p.x<0.){outColor=vec4(clamp(westGallery(p),0.,1.),1.);return;}
   vec2 sceneUv=p/uSize;
   vec3 bg=cinemaPlate(p,environment(p,texture(uPlate,sceneUv).rgb));
+  if(uPanoramaLeft>0.&&p.x<70.)bg=mix(westGallery(p),bg,clamp(p.x/70.,0.,1.));
   vec2 uv=(p-uPlacement.xy)/uPlacement.zw;
   vec2 q=uv;
   // Breathing is confined to the upper garment, below the cervical anchor.

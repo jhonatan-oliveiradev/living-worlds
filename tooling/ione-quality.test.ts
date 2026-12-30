@@ -41,3 +41,10 @@ test('Wallpaper Engine properties use validated combo values and diagnostics is 
  assert.equal(props.framing.value,'auto');
  assert.deepEqual(props.diagnostics,{text:'Runtime diagnostics',type:'bool',value:false});
 });
+
+test('panorama uses the same pixel budget with a wider framebuffer',()=>{
+  const size=renderSize(2,1,'balanced',0,8192,3079);
+  assert.ok(size.width*size.height<=2100000);
+  assert.ok(Math.abs(size.width/size.height-3079/866)<.01);
+  assert.ok(size.width>size.height*3.5);
+});

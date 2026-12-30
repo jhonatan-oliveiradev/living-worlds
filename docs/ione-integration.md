@@ -152,3 +152,35 @@ These commands intentionally reject the AION project and the release/dist source
 - Web wallpaper is a desktop experience; the current Wallpaper Engine documentation says Web wallpapers cannot be sent to Android. Native 4K source artwork is not claimed.
 
 Validation: 55 passing Node tests, TypeScript and Vite build. Actual RC generated and the sync/verify flow exercised against a simulated editor copy with editor-generated metadata; tests also cover deterministic packaging, tamper rejection, preserved custom values, stale referenced asset backup and rejection of AION/source folders/symlinks. Windows host/import and Workshop moderation remain pending. Official import reference: https://docs.wallpaperengine.io/en/web/first/gettingstarted.html
+
+## Slice 15 — Native ultrawide composition (RC.2)
+
+The creator confirmed that RC.1 Auto had blurred sidebars and Fill cropped the cat,
+boots and lower dress on the ultrawide desktop. RC.2 adds a separately illustrated
+western observatory wing (1350 × 866 WebP, including a 70 px registered overlap
+at the existing bronze column). No replacement of the approved character, cat,
+or original clean plate; the new asset was generated against the original scene
+and registered to its railing and floor. Some floor inlay and lighting differences
+at the illustrated join are inherent to the two separate plates.
+
+- Auto and Full artwork reveal up to 1280 additional art-space pixels on the
+  **left**, leaving Ione and the entire original illustration at full height.
+  Covers 3440 × 1440, 5120 × 2160, 5120 × 1440 and 7680 × 2160 without blur or
+  crop. 16:9 retains the existing classic composition. Explicit Fill is still a
+  zoom/crop; portrait and wider-than-supported displays retain the old safe fit.
+- The same shader pass maps the wider framebuffer back to the invariant original
+  coordinates. A bounded, sky-colour-gated west wing branch adds nebula glow,
+  twinkling stars and cinematic floor illumination. Cursor particles also span
+  the new wing. No additional WebGL passes or increase in quality pixel caps.
+- Static fallback uses the same west wing and local seam blend. Existing
+  17 properties are unchanged; the release now includes seven art textures.
+  The installed editor's compatible properties are preserved on sync: if the
+  previous test used Fill, explicitly switch Framing back to Auto after updating.
+- The original source artwork is not native 4K. The scene is composed natively
+  for the wider aspect ratios, while framebuffer resolution remains quality-capped.
+- Validation: TypeScript/build, Node tests, native GLES3 full regression and
+  panoramic render checks. The original registered region beyond the 70 px
+  join is pixel-identical in the tested art-space renders. Browser test could
+  not launch because the environment lacks Chromium's executable. Windows
+  acceptance still required; inspect the join near the left column, cat/boots,
+  native audio, pointer behavior, and GPU usage on the real desktop.

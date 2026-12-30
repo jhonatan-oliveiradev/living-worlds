@@ -6,10 +6,10 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-export const version='0.1.0-rc.1';
+export const version='0.1.0-rc.2';
 export const title='IONE — The Last Observer | Living Worlds';
 export const description='At the edge of the known universe, Ione Vesper keeps watch. An original anime-inspired 2D observatory with animated character and nebula dress, a sleeping companion, responsive starlight, audio-reactive radiance, and rare cosmic events. Real-time WebGL lighting and configurable quality and framing. Designed for 4K displays and ultrawide framing. Original artwork is not native 4K. World 02 / 05 — Living Worlds. Created and directed by Jhonatan Oliveira.';
-const requiredArt=['companion.webp','ione-blink.webp','ione-reading.webp','ione-seated.webp','observatory-clean.webp','observatory-concept.webp'];
+const requiredArt=['companion.webp','ione-blink.webp','ione-reading.webp','ione-seated.webp','observatory-clean.webp','observatory-concept.webp','observatory-west.webp'];
 const projectPattern=/\bione\b/i;
 const asObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const missing=e=>e.code==='ENOENT'?null:Promise.reject(e);

@@ -1,7 +1,7 @@
 import { AdaptiveQuality } from '../../../packages/core/src/adaptive';
 import { FrameClock } from '../../../packages/core/src/frame-clock';
 import { bindWallpaperHost, bindWallpaperAudio, numberProperty } from '../../../packages/wallpaper-bridge/src/index';
-import { art, sceneFraming, ease, isFramingMode, type FramingMode } from './layout';
+import { art, panorama, sceneFraming, ease, isFramingMode, type FramingMode } from './layout';
 import { createRig, type Rig } from './rig';
 import { attentionAt, pageTurnAt, companionPoseAt, livingCharacterAt } from './behavior';
 import { advanceEnvironment, meteorAt, cosmicAt, cosmicKinds, type CosmicTrigger, type CosmicKind } from './environment';
@@ -36,17 +36,18 @@ rigCanvas.addEventListener('webglcontextrestored',()=>{rig?.dispose();rig=undefi
 async function initRig(){try{rig=await createRig(rigCanvas);rigStatus='ready';renderDirty=true;clock.reset();adaptive.reset();schedule();}catch(e){rigStatus='fallback';console.warn('IONE rig unavailable',e);fallback();}}
 let fps=30,t=0,frame=0,scale=1,px=0,py=0,x=0,y=0,audio=0,targetAudio=0,lastPacket=0,packets=0;
 let framingState=sceneFraming(innerWidth,innerHeight,framing);
-function resize(){framingState=sceneFraming(innerWidth,innerHeight,framing);scale=framingState.scale;x=Math.max(-framingState.driftX,Math.min(framingState.driftX,x));y=Math.max(-framingState.driftY,Math.min(framingState.driftY,y));el('backdrop').hidden=!framingState.backdrop;stage.dataset.fitAxis=framingState.fitAxis;renderDirty=true;adaptive.reset();paintTransform();schedule();}
+function resize(){framingState=sceneFraming(innerWidth,innerHeight,framing);scale=framingState.scale;x=Math.max(-framingState.driftX,Math.min(framingState.driftX,x));y=Math.max(-framingState.driftY,Math.min(framingState.driftY,y));el('backdrop').hidden=!framingState.backdrop;stage.dataset.fitAxis=framingState.fitAxis;stage.dataset.panorama=String(framingState.extension>0);stage.style.setProperty('--wing-width',panorama.width+'px');stage.style.setProperty('--wing-overlap',panorama.overlap+'px');rigCanvas.style.left=-framingState.extension+'px';rigCanvas.style.width=(art.width+framingState.extension)+'px';canvas.style.left=rigCanvas.style.left;canvas.style.width=rigCanvas.style.width;el('panorama-wing').hidden=framingState.extension<=0;renderDirty=true;adaptive.reset();paintTransform();schedule();}
 function paintTransform(){stage.style.transform=`translate(-50%,-50%) translate(${framingState.offsetX+x}px,${y}px) scale(${scale})`;}
 function resizeTargets(){
   if(lastDpr!==devicePixelRatio){lastDpr=devicePixelRatio;renderDirty=true;adaptive.reset();}
   if(!renderDirty)return;
   renderDirty=false;
-  if(rig&&rigEnabled&&rigStatus==='ready')rig.resize(renderSize(scale,devicePixelRatio,quality,adaptive.level,rig.maxDimension));
-  const size=overlaySize(scale,devicePixelRatio,quality,adaptive.level);
+  if(rig&&rigEnabled&&rigStatus==='ready')rig.resize(renderSize(scale,devicePixelRatio,quality,adaptive.level,rig.maxDimension,art.width+framingState.extension),framingState.extension);
+  const size=overlaySize(scale,devicePixelRatio,quality,adaptive.level,art.width+framingState.extension);
   if(canvas.width!==size.width)canvas.width=size.width;
   if(canvas.height!==size.height)canvas.height=size.height;
-  ctx?.setTransform(canvas.width/art.width,0,0,canvas.height/art.height,0,0);
+  const overlayScale=canvas.width/(art.width+framingState.extension);
+  ctx?.setTransform(overlayScale,0,0,canvas.height/art.height,framingState.extension*overlayScale,0);
 }
 function setQuality(value:unknown){
   if(!isQualityMode(value)||value===quality)return;
@@ -137,14 +138,14 @@ function draw(now:number){
   const cinema=cinemaAt(worldTime,environment,cosmos.code,cosmos.opacity,meteor.opacity);
   const living=livingCharacterAt(t,worldTime,motion,environment,attention,companion,attentionEnabled,Math.max(cosmos.opacity,meteor.opacity*.45));
   pointerActivity=ease(pointerActivity,now-pointerAt<900?1:0,dt,5);
-  const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect());
+  const pointer=scenePointer(clientX,clientY,stage.getBoundingClientRect(),framingState.extension);
   const wind=breeze(worldTime)*environment;
   if(now-lastPacket>500)targetAudio=0;
   audio=ease(audio,audioEnabled?(preview?Math.max(test,targetAudio):targetAudio):0,dt,7);
   x=ease(x,localPaused?0:px*framingState.driftX*motion,dt);y=ease(y,localPaused?0:py*framingState.driftY*motion,dt);paintTransform();
   if(rig&&rigEnabled&&rigStatus==='ready'){rig.render({time:t,motion:motion,starlight,audio,blink:living.blink,breath:living.breath,companionAttention:living.companionAttention,characterLight:living.light*starlight,cinematic,cinema,pointerX:px,pointerY:py,worldTime,environment,meteorProgress:meteor.progress,meteorOpacity:meteor.opacity,wind,nebulaRadiance,skyRadiance,companion,reading:attention.reading,celestial:attention.celestial,pageProgress:page.progress,pageGrip:page.grip,catEar:catPose.ear,catTail:catPose.tail,cosmicKind:cosmos.code,cosmicProgress:cosmos.progress,cosmicOpacity:cosmos.opacity});revealRig();}
   if(ctx){
-    ctx.clearRect(0,0,art.width,art.height);ctx.globalCompositeOperation='screen';
+    ctx.clearRect(-framingState.extension,0,art.width+framingState.extension,art.height);ctx.globalCompositeOperation='screen';
     // Atmospheric particles are an overlay, not a cloth rig or physical simulation.
     if(!rigEnabled||rigStatus!=='ready')for(const s of sky){const v=Math.pow(.5+.5*Math.sin(worldTime*.45+s.phase),6);glow(s.x,s.y,3+v*2,.45*v*starlight*environment,'203,192,255');}
     if(!rigEnabled||rigStatus!=='ready')for(const p of hem){const v=Math.pow(.5+.5*Math.sin(t*.75+p.phase),5);glow(p.x+Math.sin(t*.22+p.phase)*5*motion,p.y+Math.cos(t*.3+p.phase)*4*motion,4+v*4,(.45+.35*audio)*v*starlight,'218,160,255');}
@@ -183,9 +184,9 @@ function draw(now:number){
   if(preview)el<HTMLButtonElement>('reading').disabled=!attentionEnabled||motion<=0||localPaused||attention.mode!=='observing';
   if(preview)status.value=`${Math.round(fps)} FPS cap · ${localPaused?'paused':'running'}\nRig: ${rigEnabled?rigStatus:'off'} · Cinema: ${Math.round(cinematic*100)}%\nAttention: ${attentionEnabled&&motion>0?attention.mode:'off'} · Page: ${page.active?'turning':pageTurnsEnabled&&attentionEnabled&&motion>0?'waiting':'off'}\nWorld: ${Math.round(environment*100)}% · meteor ${meteor.opacity>0?'active':events?'waiting':'off'} · Cosmos: ${cosmos.kind??(events&&cosmicEnabled?'waiting':'off')}\nAudio ${audioBinding.available?'native':'preview only'} · ${packets} packets · ${Math.round(audio*100)}%`;
   const renderInfo=`${rigEnabled&&rigStatus==='ready'?rigCanvas.width+' × '+rigCanvas.height:'static'} · ${quality}${quality==='adaptive'?' '+(adaptive.level+1)+'/4':''}`;
-  if(preview)status.value+=`\nRender: ${renderInfo} · ${framing}\nObserved: ${actualFps?Math.round(actualFps)+' FPS':'—'}`;
+  if(preview)status.value+=`\nRender: ${renderInfo} · ${framingState.extension>0?'panorama':framing}\nObserved: ${actualFps?Math.round(actualFps)+' FPS':'—'}`;
   if(diagnostics&&(now-lastDiagnostics>500)){
-    runtime.value=`IONE · Runtime diagnostics\nRender: ${renderInfo}\nFrame rate: ${actualFps?Math.round(actualFps)+' / ':''}${fps} FPS cap\nFraming: ${framing} · Audio: ${packets} packets`;
+    runtime.value=`IONE · Runtime diagnostics\nRender: ${renderInfo}\nFrame rate: ${actualFps?Math.round(actualFps)+' / ':''}${fps} FPS cap\nFraming: ${framingState.extension>0?'panorama':framing} · Audio: ${packets} packets`;
     lastDiagnostics=now;
   }
   if(!localPaused)schedule();

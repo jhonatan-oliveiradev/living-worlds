@@ -6,7 +6,7 @@ import {join,basename} from 'node:path';
 // @ts-expect-error executable JS module
 import {packageIone,syncIone,verifyIone,mergeIoneProject} from './ione-release.mjs';
 const source=JSON.parse(await readFile(new URL('../apps/ione/public/project.json',import.meta.url),'utf8'));
-const files=['companion.webp','ione-blink.webp','ione-reading.webp','ione-seated.webp','observatory-clean.webp','observatory-concept.webp'];
+const files=['companion.webp','ione-blink.webp','ione-reading.webp','ione-seated.webp','observatory-clean.webp','observatory-concept.webp','observatory-west.webp'];
 async function fixture(){
  const root=await mkdtemp(join(tmpdir(),'ione-release-test-')),dist=join(root,'apps/ione/dist');
  await mkdir(join(dist,'art'),{recursive:true});await mkdir(join(dist,'assets'));
@@ -21,10 +21,10 @@ test('IONE release contains exact allowlisted assets, is reproducible and detect
  const {root}=await fixture();
  try{
   const dir=await packageIone(root);
-  assert.match(basename(dir),/^ione-0\.1\.0-rc\.1-[a-f0-9]{12}$/);
+  assert.match(basename(dir),/^ione-0\.1\.0-rc\.2-[a-f0-9]{12}$/);
   assert.equal(await packageIone(root),dir);
   assert.deepEqual((await readdir(dir)).sort(),['art','assets','index.html','ione-preview.jpg','project.json']);
-  assert.equal((await readdir(join(dir,'art'))).length,6);
+  assert.equal((await readdir(join(dir,'art'))).length,7);
   const project=JSON.parse(await readFile(join(dir,'project.json'),'utf8'));
   assert.equal(project.general.supportsaudioprocessing,true);assert.ok(project.description.includes('World 02 / 05'));
   await writeFile(join(dir,'index.html'),'<title>IONE modified</title><script defer src="./assets/index-current.js"></script>');

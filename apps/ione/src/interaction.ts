@@ -1,9 +1,9 @@
 import {art} from './layout.ts';
 export interface ScenePointer {x:number;y:number;active:boolean}
-export function scenePointer(clientX:number,clientY:number,rect:{left:number;top:number;width:number;height:number}):ScenePointer {
+export function scenePointer(clientX:number,clientY:number,rect:{left:number;top:number;width:number;height:number},extension=0):ScenePointer {
   if(![clientX,clientY,rect.left,rect.top,rect.width,rect.height].every(Number.isFinite)||rect.width<=0||rect.height<=0)return {x:0,y:0,active:false};
   const x=(clientX-rect.left)/rect.width,y=(clientY-rect.top)/rect.height;
-  return {x:x*art.width,y:y*art.height,active:x>=0&&x<=1&&y>=0&&y<=1};
+  return {x:x*art.width,y:y*art.height,active:x>=-Math.max(0,extension)/art.width&&x<=1&&y>=0&&y<=1};
 }
 export function cursorField(distance:number,strength:number,activity:number):number {
   if(![distance,strength,activity].every(Number.isFinite)||distance<0)return 0;

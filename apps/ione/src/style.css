@@ -13,3 +13,9 @@
 #art[data-fit-axis="y"]{mask-image:linear-gradient(to bottom,transparent,black 2%,black 98%,transparent)}
 #runtime{position:fixed;left:20px;bottom:20px;padding:12px 15px;border:1px solid #b997ee36;background:#171324d9;border-radius:8px;font:12px/1.6 ui-monospace,monospace;white-space:pre-line;pointer-events:none}
 #runtime[hidden]{display:none}
+
+/* The static wing also remains available during WebGL initialization/fallback. */
+#panorama-wing{position:absolute;left:calc(-1 * var(--wing-width,1280px));top:0;width:calc(var(--wing-width,1280px) + var(--wing-overlap,70px));height:100%;pointer-events:none}
+#panorama-wing[hidden]{display:none}
+#art[data-panorama="true"] #plate{mask-image:linear-gradient(to right,transparent 0px,black var(--wing-overlap,70px))}
+#rig,#effects{right:auto}
