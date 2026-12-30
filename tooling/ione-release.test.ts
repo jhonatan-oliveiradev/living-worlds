@@ -21,7 +21,7 @@ test('IONE release contains exact allowlisted assets, is reproducible and detect
  const {root}=await fixture();
  try{
   const dir=await packageIone(root);
-  assert.match(basename(dir),/^ione-0\.1\.0-rc\.3-[a-f0-9]{12}$/);
+  assert.match(basename(dir),/^ione-0\.1\.0-[a-f0-9]{12}$/);
   assert.equal(await packageIone(root),dir);
   assert.deepEqual((await readdir(dir)).sort(),['art','assets','index.html','ione-preview.jpg','project.json']);
   assert.equal((await readdir(join(dir,'art'))).length,7);

@@ -6,9 +6,9 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-export const version='0.1.0-rc.3';
+export const version='0.1.0';
 export const title='IONE — The Last Observer | Living Worlds';
-export const description='At the edge of the known universe, Ione Vesper keeps watch. An original anime-inspired 2D observatory with animated character and nebula dress, a sleeping companion, responsive starlight, frequency-reactive dress nebula, sky, starlight and ambient radiance, and rare cosmic events. Real-time WebGL lighting and configurable quality and framing. Designed for 4K displays and ultrawide framing. Original artwork is not native 4K. World 02 / 05 — Living Worlds. Created and directed by Jhonatan Oliveira.';
+export const description='At the edge of the known universe, Ione Vesper keeps watch. An original anime-inspired 2D observatory with animated character and nebula dress, a sleeping companion, cursor-driven starlight, frequency-reactive dress nebula, sky, golden glints and ambient radiance, and rare cosmic events. Real-time WebGL lighting and configurable quality and framing. Designed for 4K displays and ultrawide framing. Original artwork is not native 4K. World 02 / 05 — Living Worlds. Created and directed by Jhonatan Oliveira.';
 const requiredArt=['companion.webp','ione-blink.webp','ione-reading.webp','ione-seated.webp','observatory-clean.webp','observatory-concept.webp','observatory-west.webp'];
 const projectPattern=/\bione\b/i;
 const asObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
@@ -166,7 +166,7 @@ export async function verifyIone(projectPath,releasePath,rootDir=root){
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const [command,editor,release]=process.argv.slice(2);
   const run=async()=>{
-    if(command==='package'&&!editor)return console.log('Clean IONE release candidate: '+await packageIone()+'\nImport index.html from this folder into the editor. Nothing has been published.');
+    if(command==='package'&&!editor)return console.log('Clean IONE release: '+await packageIone()+'\nImport index.html from this folder into the editor. Nothing has been published.');
     if((command==='sync'||command==='verify')&&editor&&release){
       const result=command==='sync'?await syncIone(editor,release):await verifyIone(editor,release);
       console.log('IONE editor matches release: '+result.dir+'\nRelease: '+result.release+'\n'+result.properties+' IONE properties installed.');

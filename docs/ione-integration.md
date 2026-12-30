@@ -237,3 +237,11 @@ in the west wing. Final RC.3 was synchronized and verified against a simulated
 editor project (23 properties). Chromium smoke test is updated but the browser
 binary is absent in the execution environment; Windows audio capture and
 GPU performance still need desktop validation.
+
+## 0.1.0 — Creator-approved launch
+
+The creator approved the RC.3 desktop experience on December 30, 2026.
+The final package keeps the accepted runtime and art unchanged, promotes the
+release version and replaces the Workshop preview with a square crop of the
+actual rendered scene. See [Workshop launch](ione-workshop.md). Submission,
+public availability and independent GPU benchmarking remain unverified.

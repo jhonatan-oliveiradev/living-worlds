@@ -45,7 +45,7 @@ A gravitational anomaly suspended in an ever-changing universe. Accretion, gravi
 <td align="center"><strong>002</strong></td>
 <td><h3>IONE — The Last Observer</h3>
 <strong>Anime / Sci-fi / Contemplative</strong><br/><br/>
-At the edge of the known universe, an astronomer keeps watch. The observatory lives through subtle character animation, changing light, instruments, and discoveries. A narrative companion to AION, starring Ione Vesper.<br/><br/><em>In development · living observatory renderer.</em></td>
+At the edge of the known universe, an astronomer keeps watch. The observatory lives through subtle character animation, changing light, instruments, and discoveries. A narrative companion to AION, starring Ione Vesper.<br/><br/><em>Creator-approved · Workshop publication pending.</em></td>
 </tr>
 <tr>
 <td align="center"><strong>003</strong></td>
@@ -144,7 +144,7 @@ living-worlds/
 | 04 | Cinematic direction and performance tuning | Initial implementation |
 | 05 | Wallpaper Engine integration and display testing | Audio and desktop baseline validated |
 | 06 | AION preview, packaging, and release preparation | Workshop submission awaiting moderation |
-| 07 | IONE and original character production | In development |
+| 07 | IONE and original character production | Creator-approved; Workshop publication pending |
 
 ### Development status
 
@@ -174,9 +174,9 @@ npm run build:ione
 npm run preview:ione
 ```
 
-Generate a clean release with `npm run wallpaper:package:ione` and import the release folder's `index.html` as a **separate** Web wallpaper. Use `npm run wallpaper:sync:ione -- "<editor project>" "<release folder>"` and `npm run wallpaper:verify:ione -- "<editor project>" "<release folder>"` for the imported copy; do not use AION sync on IONE. Add `?preview` in the browser to show controls. The current renderer includes the character rig with cervical-anchored head and gaze motion, localized breathing, secondary hair motion, occasional companion attention and reflected light, reading, page turns and celestial attention, a sleeping companion with ear and tail gestures, independently timed environment, rare cosmic events (meteor showers, auroras, constellations and AION), cursor starlight, native stereo audio input with six independently adjustable audio controls, shared breeze and adjustable cinematic source-colour lighting with floor bounce. Quality presets (Eco, Balanced, Adaptive, Native), 4K-density procedural rendering and an illustrated, animated west wing fill 21:9 and 32:9 displays in Auto without blurred sidebars or cutting off the cat. IONE 0.1.0-rc.3 is ready for renewed desktop acceptance. The original painted artwork is not native 4K; Windows GPU/desktop acceptance is pending.
+Generate a clean release with `npm run wallpaper:package:ione` and import the release folder's `index.html` as a **separate** Web wallpaper. Use `npm run wallpaper:sync:ione -- "<editor project>" "<release folder>"` and `npm run wallpaper:verify:ione -- "<editor project>" "<release folder>"` for the imported copy; do not use AION sync on IONE. Add `?preview` in the browser to show controls. The current renderer includes the character rig with cervical-anchored head and gaze motion, localized breathing, secondary hair motion, occasional companion attention and reflected light, reading, page turns and celestial attention, a sleeping companion with ear and tail gestures, independently timed environment, rare cosmic events (meteor showers, auroras, constellations and AION), cursor starlight, native stereo audio input with six independently adjustable audio controls, shared breeze and adjustable cinematic source-colour lighting with floor bounce. Quality presets (Eco, Balanced, Adaptive, Native), 4K-density procedural rendering and an illustrated, animated west wing fill 21:9 and 32:9 displays in Auto without blurred sidebars or cutting off the cat. IONE 0.1.0 is creator-approved (December 30, 2026), with the accepted RC.3 runtime unchanged. Workshop publication and independent GPU benchmarking remain pending. The original painted artwork is not native 4K.
 
-See [IONE development and desktop guide](docs/ione-integration.md).
+See [IONE development and desktop guide](docs/ione-integration.md) and [Workshop launch guide](docs/ione-workshop.md).
 
 ## Art & quality principles
 
